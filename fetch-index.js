@@ -9,6 +9,10 @@
 //   · ERP（股债性价比）= 盈利收益率 100/PE − 中国 10Y 国债收益率，单位百分点；越大越有吸引力
 //   · 52 周位置 = (现价 − 近 1 年最低) / (近 1 年最高 − 近 1 年最低)
 //   · peHist 为「月末最后一个交易日」采样，仅用于页面画 10 年 PE 走势，不参与分位计算
+//   · gates＝各档位分位边界（20/40/60/80%）在 10 年 PE 序列上反查出的 PE 门槛，
+//     以及「盈利不变」假设下对应的指数点位（closeRef × 门槛PE / 当前PE）。页面用它回答
+//     「还要跌多少才进低估档」，与 pctOf 同口径：序列中 ≤ 门槛PE 的占比恰为该分位。
+//     注意门槛随 10 年滚动窗口每日微调，且盈利变化会让 PE 与点位不再同比例，页面已注明。
 //
 // 降级：任一指数请求失败或有效样本 < 100 条 → 保留现有 data/index.js 不覆盖（打印警告），避免云端偶发网络失败把快照冲空。
 const fs = require("fs");
@@ -131,6 +135,16 @@ function bond10y() {
       p75: Math.round(quantile(sorted, 0.75) * 100) / 100,
       max: Math.round(sorted[sorted.length - 1] * 100) / 100
     };
+    // 各档位分位边界 → 门槛 PE / 对应指数点位（页面「距低估还要跌多少」的唯一真源）
+    // quantile 用 floor(n*p)，与 pctOf 的「≤ 当前值占比」严格对应：PE 降到门槛时，10 年分位恰为 max%。
+    const gates = LADDER.filter((t) => t.max < 100).map((t) => {
+      const gpe = quantile(sorted, t.max / 100);
+      return {
+        max: t.max, label: t.label, mult: t.mult,
+        pe: Math.round(gpe * 100) / 100,
+        close: Math.round(close * gpe / pe * 100) / 100
+      };
+    });
     // 月末采样（10 年 PE 走势）
     const monthMap = new Map();
     for (const x of arr) monthMap.set(String(x.tradeDate).slice(0, 6), Math.round(x.peg * 100) / 100);
@@ -154,6 +168,8 @@ function bond10y() {
       code: ix.code, name: ix.name, qt: ix.qt, etf: ix.etf, etfName: ix.etfName, cat: ix.cat,
       asOf: asOf.slice(0, 4) + "-" + asOf.slice(4, 6) + "-" + asOf.slice(6, 8),
       close: Math.round(close * 100) / 100,
+      closeRef: Math.round(close * 100) / 100,   // 收盘锚点位（实时刷新只覆盖 close，门槛点位始终以此为准）
+      gates: gates,
       chg: (typeof last.changePct === "number") ? Math.round(last.changePct * 100) / 100 : null,
       pe: Math.round(pe * 100) / 100,
       pePct10y: p10,
@@ -182,8 +198,8 @@ function bond10y() {
     bond10y: bond,
     minSampleDays: MIN_SAMPLE,
     ladder: LADDER,
-    funds: FUNDS,
-    list: list
+    list: list,
+    funds: FUNDS
   };
   fs.writeFileSync(OUT, "// 宽基指数估值与定投档位（自动生成，勿手改）\n" +
     "// 生成脚本：fetch-index.js ｜ 数据源：中证指数官网 + data/asset.js 国债锚\n" +

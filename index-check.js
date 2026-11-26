@@ -51,6 +51,14 @@ assert("每个指数有 PE / 10y分位 / ERP / 月末序列", B.list.every(o =>
 assert("分位 ≤ 当前 PE 在历史区间内", B.list.every(o => o.pe >= o.peStats.min && o.pe <= o.peStats.max));
 assert("每个指数都有可投场内 ETF", B.list.every(o => /^(sh|sz)\d{6}$/.test(o.etf) && o.etfName));
 assert("分位口径与生成端一致（≤ 占比）", /function pctOf\(series, v\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
+assert("每个指数带 4 档门槛与收盘锚点位", B.list.every(o =>
+  o.closeRef > 0 && Array.isArray(o.gates) && o.gates.length === 4 &&
+  o.gates.every((g, i) => g.max === B.ladder[i].max && g.pe > 0 && g.close > 0)));
+assert("门槛 PE 随分位边界单调递增", B.list.every(o => o.gates.every((g, i) => i === 0 || g.pe >= o.gates[i - 1].pe)));
+assert("门槛点位 = 收盘锚 × 门槛PE/PE（盈利不变）", B.list.every(o =>
+  o.gates.every(g => Math.abs(g.close - o.closeRef * g.pe / o.pe) < 1.5)));
+assert("生成脚本按分位反查门槛（quantile，非拍脑袋阈值）", /const gates = LADDER\.filter/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
+  /quantile\(sorted, t\.max \/ 100\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
 
 // 定投标的推荐（BROAD.funds，由 fetch-index-funds.js 季度复核生成）
 const F = B.funds;
@@ -113,6 +121,16 @@ assert("含「怎么选」结论与跟踪误差口径", html.indexOf("怎么选"
 assert("标注数据日期与季度复核脚本", html.indexOf(F.asOf) >= 0 && html.indexOf("fetch-index-funds.js") >= 0);
 assert("每组有该指数的特别提示（note）", Object.values(F.groups).every(g => html.indexOf(g.note.slice(0, 12)) >= 0));
 
+assert("结论卡给出「距低估」概要（最近的门槛）", html.indexOf("距低估") >= 0 && html.indexOf("离「显著低估」最近的是") >= 0);
+assert("估值总览新增「距显著低估」列", html.indexOf("距显著低估") >= 0 && /还差 [\d.]+%/.test(html));
+assert("新增「距低估还要跌多少」卡片（两档门槛）", html.indexOf("距低估还要跌多少") >= 0 &&
+  html.indexOf("进入「偏低估」") >= 0 && html.indexOf("进入「显著低估」") >= 0);
+assert("门槛卡渲染出门槛 PE / 目标点位 / 跌幅", /PE 降到 [\d.]+/.test(html) && /约 [\d,]+ 点/.test(html) && /还需跌 [\d.]+%/.test(html));
+assert("明确「盈利不变 / 收盘后才跨档」口径", html.indexOf("盈利不变") >= 0 && html.indexOf("收盘后才跨档") >= 0);
+if (B.list.some(o => o.pePct10y <= 20)) {
+  assert("已在显著低估的指数在偏低估列标注「已进更低档」", html.indexOf("已进更低档") >= 0);
+}
+
 console.log("== 4. 定投金额口径（数据驱动，不写死行情）==");
 let E = window._broadExpose();
 assert("默认组合 core（800 + 1000）", E.uni === "core" && E.rows.length === 2);
@@ -133,6 +151,23 @@ window._dcaSetUni("all");
 E = window._broadExpose();
 assert("切到全部 6 只等权", E.uni === "all" && E.rows.length === 6);
 window._dcaSetBase(5000); window._dcaSetUni("core");
+
+console.log("== 4b. 距低估门槛（数据驱动）==");
+const G = window._broadGapExpose();
+assert("暴露 6 个指数的两档门槛距离", G.length === 6 && G.every(r => r.gate20 != null && r.gate40 != null && r.target20 > 0));
+assert("显著低估(20%)门槛 PE ≤ 偏低估(40%)门槛 PE", G.every(r => r.gate20 <= r.gate40));
+assert("更严格的档位需要跌更多", G.every(r => r.drop20 >= r.drop40 - 0.2));
+assert("跌幅 = 1 − 门槛点位/现价（口径一致）", G.every(r => {
+  const o = B.list.filter(x => x.code === r.code)[0];
+  return Math.abs((1 - r.target20 / o.close) * 100 - r.drop20) < 0.15;
+}));
+assert("p10 ≤20% 的指数已在显著低估档", G.filter(r => r.pct10y <= 20).every(r => r.drop20 <= 0.6));
+assert("p10 ≥45% 的指数尚未进偏低估档", G.filter(r => r.pct10y >= 45).every(r => r.drop40 > 0));
+const b0 = B.list[0], closeBak = b0.close, gapBak = G[0].drop20;
+b0.close = Math.round(closeBak * 0.95 * 100) / 100;   // 模拟盘中下跌 5%
+const G2 = window._broadGapExpose();
+assert("现价下跌后距低估跌幅同步缩小、档位不变", G2[0].drop20 < gapBak && G2[0].tier === G[0].tier);
+b0.close = closeBak;
 
 console.log("== 5. 微信提醒：跨档才推、同档不推、首次建基线 ==");
 const STATE_F = path.join(DIR, "data", "alert-state.json");

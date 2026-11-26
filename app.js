@@ -242,6 +242,51 @@
       '<polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.6" stroke-linejoin="round"/>' +
       '<circle cx="' + (W - P).toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.8" fill="' + color + '"/></svg>';
   }
+  // 「距低估还要跌多少」：门槛由 fetch-index.js 从 10 年日频 PE 序列反查（gates），
+  // 门槛点位 = 收盘锚点位 × 门槛PE / 收盘锚PE（假设盈利不变，PE 与点位同比例）。
+  // 跌幅按「当前点位」折算：applyLive 只回写 close/chg，故刷新行情后距离会跟着变，
+  // 但档位判定与微信提醒仍以收盘 PE 分位为准（定投信号不随盘中抖动）。
+  function broadGate(o, max) {
+    var gs = (o && o.gates) || [];
+    for (var i = 0; i < gs.length; i++) if (gs[i].max === max) return gs[i];
+    return null;
+  }
+  function broadGap(o, max) {
+    var g = broadGate(o, max);
+    if (!g || !(o.pe > 0) || !(o.close > 0)) return null;
+    var ref = o.closeRef || o.close;                 // 收盘锚点位
+    var curPe = o.pe * o.close / ref;               // 当前点位隐含的 PE（盈利不变）
+    return {
+      gate: g,
+      curPe: curPe,
+      drop: 1 - g.pe / curPe,                       // >0 还需跌；≤0 已在该档
+      dropRef: 1 - g.pe / o.pe,                    // 按收盘锚的静态距离
+      riseToLeave: (g.close > 0 && o.close > 0) ? (g.pe / curPe - 1) : null  // 已达标时：再涨多少离开该档
+    };
+  }
+  function gapCell(gap, label, deeperText) {
+    if (!gap) return '<span class="muted small">样本不足</span>';
+    var g = gap.gate;
+    if (gap.drop <= 0) {
+      if (deeperText) return '<b style="color:#1746b3">已进更低档</b><div class="muted small">' + esc(deeperText) + '</div>';
+      return '<b style="color:#1746b3">已在该档</b><div class="muted small">现价 PE ' + num(gap.curPe, 2) +
+        ' ≤ 门槛 ' + num(g.pe, 2) + ' · 再涨 ' + num(Math.max(0, gap.riseToLeave * 100), 1) + '% 才离开</div>';
+    }
+    return '<b style="color:#5b6472">还需跌 ' + num(gap.drop * 100, 1) + '%</b>' +
+      '<div class="muted small">PE 降到 ' + num(g.pe, 2) + ' · 约 ' + Math.round(g.close).toLocaleString() + ' 点（' + label + ' ' + g.mult + '×）</div>';
+  }
+  // 暴露给测试：距低估门槛的跌幅与目标点位（口径唯一真源）
+  window._broadGapExpose = function () {
+    return (BR.list || []).map(function (o) {
+      var a = broadGap(o, 20), b = broadGap(o, 40), t = broadTier(o);
+      function p(x) { return x == null ? null : Math.round(x * 10) / 10; }   // 百分数保留 1 位小数
+      return {
+        code: o.code, name: o.name, pe: o.pe, pct10y: o.pePct10y, tier: t ? t.label : null,
+        gate20: a ? a.gate.pe : null, target20: a ? a.gate.close : null, drop20: a ? p(a.drop * 100) : null,
+        gate40: b ? b.gate.pe : null, target40: b ? b.gate.close : null, drop40: b ? p(b.drop * 100) : null
+      };
+    });
+  };
   // 暴露给测试：返回每个指数的档位与本期定投金额（口径唯一真源）
   window._broadExpose = function () {
     var list = BR.list || [], base = dcaBase(), uni = DCA_UNIVERSES[dcaUni()];
@@ -278,6 +323,14 @@
     var erpTop = list.slice().filter(function (o) { return o.erp != null; }).sort(function (a, b) { return b.erp - a.erp; })[0];
     var erpLow = list.slice().filter(function (o) { return o.erp != null; }).sort(function (a, b) { return a.erp - b.erp; })[0];
     var allCheap = list.length > 0 && list.every(function (o) { return o.pePct10y != null && o.pePct10y <= 40; });
+    var gapRows = list.map(function (o) { return { o: o, g: broadGap(o, 20) }; });
+    var pending = gapRows.filter(function (r) { return r.g && r.g.drop > 0; })
+      .sort(function (a, b) { return a.g.drop - b.g.drop; });
+    var inLow = gapRows.filter(function (r) { return r.g && r.g.drop <= 0; });
+    var gapSummary = (pending.length ?
+      '离「显著低估」最近的是 <b>' + esc(pending[0].o.name) + '</b>（按现价还要跌 <b>' + num(pending[0].g.drop * 100, 1) +
+      '%</b>，约 ' + Math.round(pending[0].g.gate.close).toLocaleString() + ' 点）' : '全部已进显著低估档') +
+      (inLow.length ? '；<b>' + inLow.map(function (r) { return esc(r.o.name); }).join('、') + '</b> 已在显著低估区（2× 加码）' : '') + '。';
     var c4txt = core4.map(function (o) {
       var t = broadTier(o);
       return esc(o.name) + ' <b style="color:' + tierColor(t) + '">' + num(o.pePct10y, 1) + '%</b>（' + esc(t ? t.label : "样本不足") + '）';
@@ -291,14 +344,15 @@
       '<b>两个背离要看懂：</b>① 5 年分位普遍高于 10 年分位（近 5 年估值中枢下移），10 年分位「偏低」不等于绝对便宜；' +
       '② 股债性价比 ERP 最高的是 <b>' + esc(erpTop ? erpTop.name : "—") + '</b>（' + num(erpTop ? erpTop.erp : null, 2) + 'pp），' +
       '最低的是 <b>' + esc(erpLow ? erpLow.name : "—") + '</b>（' + num(erpLow ? erpLow.erp : null, 2) + 'pp）—— 分位低不等于性价比高。' +
+      '<br><b>距低估：</b>' + gapSummary +
       '<br><b>52 周位置普遍贴近 0%</b>，说明是在下跌趋势里定投，分批扣款、不要一次抄底。</div></div>';
 
     // ② 估值总览表
     h += '<div class="card"><h3>估值总览（PE 与分位为收盘锚，价格随行情实时刷新）</h3><div class="tbl-scroll"><table class="tbl">' +
       '<thead><tr><th>指数</th><th>现价</th><th>今日</th><th>PE(TTM)</th><th>10年分位</th><th>5年分位</th><th>3年分位</th>' +
-      '<th>ERP</th><th>52周位置</th><th>近1年</th><th>定投档位</th></tr></thead><tbody>';
+      '<th>ERP</th><th>52周位置</th><th>近1年</th><th>距显著低估</th><th>定投档位</th></tr></thead><tbody>';
     for (var i = 0; i < list.length; i++) {
-      var o = list[i], t = broadTier(o);
+      var o = list[i], t = broadTier(o), g20 = broadGap(o, 20);
       h += '<tr><td><b>' + esc(o.name) + '</b><div class="muted small">' + esc(o.cat) + ' · ' + esc(o.code) + '</div></td>' +
         '<td>' + num(o.close, 2) + '</td>' +
         '<td class="' + cls(o.chg) + '">' + (o.chg > 0 ? "+" : "") + pct(o.chg) + '</td>' +
@@ -309,11 +363,37 @@
         '<td>' + num(o.erp, 2) + 'pp</td>' +
         '<td>' + (o.pos52 == null ? "—" : o.pos52 + '%') + '</td>' +
         '<td class="' + cls(o.chg1y) + '">' + pct(o.chg1y, 1) + '</td>' +
+        '<td>' + (g20 ? (g20.drop > 0 ? '<b>还差 ' + num(g20.drop * 100, 1) + '%</b>' +
+          '<div class="muted small">≈ ' + Math.round(g20.gate.close).toLocaleString() + ' 点</div>' :
+          '<b style="color:#1746b3">已在低估</b>') : '—') + '</td>' +
         '<td>' + tierTag(t) + (o.sampleShort ? '<div class="muted small">仅 ' + o.sampleDays + ' 日样本</div>' : '') + '</td></tr>';
     }
     h += '</tbody></table></div>' +
       '<div class="muted small" style="margin-top:8px">分位＝历史日频 PE 中「≤ 当前 PE」的占比（0% 最便宜、100% 最贵）；' +
       'ERP＝盈利收益率 100/PE − 10Y 国债 ' + num(bond, 2) + '%，越高越有吸引力；10 年分位为定投主口径。</div></div>';
+
+    // ②b 距低估还要跌多少：门槛 = 10 年 PE 序列在 20%/40% 分位处的 PE，折成收盘锚点位
+    h += '<div class="card"><h3>📉 距低估还要跌多少（按当前点位折算）</h3>' +
+      '<div class="muted small" style="margin-bottom:8px">「低估」按本页定投档位定义：<b>10 年 PE 分位 ≤40% 为偏低估（1.5× 加码）、≤20% 为显著低估（2× 加倍）</b>。' +
+      '门槛 PE 从 10 年日频 PE 序列反查（估值锚 ' + esc(BR.asOf) + ' 收盘），按「盈利不变」折成指数点位；' +
+      '跌幅 = 1 − 门槛点位 / 当前点位，点「↻ 刷新行情」按最新价重算。</div>' +
+      '<div class="tbl-scroll"><table class="tbl"><thead><tr>' +
+      '<th>指数</th><th>当前 PE / 10年分位</th><th>进入「偏低估」≤40%（1.5×）还需跌</th>' +
+      '<th>进入「显著低估」≤20%（2×）还需跌</th><th>当前档位</th></tr></thead><tbody>';
+    for (var gi2 = 0; gi2 < list.length; gi2++) {
+      var go = list[gi2], t4 = broadTier(go), a40 = broadGap(go, 40), a20 = broadGap(go, 20);
+      h += '<tr><td><b>' + esc(go.name) + '</b><div class="muted small">现价 ' + num(go.close, 2) + ' 点</div></td>' +
+        '<td><b>' + num(go.pe, 2) + '</b><div class="muted small">' + num(go.pePct10y, 1) + '% 分位</div></td>' +
+        '<td>' + gapCell(a40, "偏低估", (a20 && a20.drop <= 0) ? "已在显著低估档，按 2× 加码" : "") + '</td>' +
+        '<td>' + gapCell(a20, "显著低估") + '</td>' +
+        '<td>' + tierTag(t4) + '</td></tr>';
+    }
+    h += '</tbody></table></div>' +
+      '<div class="note" style="margin-top:10px"><b>怎么读：</b>① 跌幅是「从当前点位到门槛点位」的距离，' +
+      'PE 与点位同比例的前提是<b>盈利不变</b>——财报季盈利变化会移动门槛，不是固定点位；' +
+      '② 门槛随 10 年滚动窗口每日微调，今天算出的点位不等于一个月后的；' +
+      '③ 跌幅按现价实时折算，但<b>定投档位与微信提醒只看收盘 PE 分位</b>，盘中跌破门槛不会立刻改档，收盘后才跨档；' +
+      '④ 已达标的那一格给「再涨多少离开该档」，用来判断加倍扣款的窗口还有多宽，不是卖出信号。</div></div>';
 
     // ③ 10 年 PE 走势（月末采样）
     h += '<div class="card"><h3>10 年 PE 走势（月末采样，点＝当前值）</h3><div class="grid3">';
