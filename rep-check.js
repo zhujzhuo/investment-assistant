@@ -67,7 +67,11 @@ console.log("=== 3. A股港股页（财报日历 + 各板块标记） ===");
 window.showTab("ah");
 const ahHtml = store["ah-body"].innerHTML;
 assert("页顶含「财报日历」卡", ahHtml.indexOf("财报日历") >= 0 && ahHtml.indexOf("A股 + 港股标的池") >= 0);
-assert("日历卡列出披露安排（repitem）", ahHtml.indexOf("repitem") >= 0 && ahHtml.indexOf("天后") >= 0);
+// 财报季空窗（未来 60 天无预约披露）时日历卡本就给「暂无披露安排」提示，不写死必须有 repitem。
+// 与下方「好公司清单 repchip 数自洽」同一口径，避免季节性翻红。
+assert("日历卡：有披露安排则列 repitem，空窗则明确提示",
+  (ahHtml.indexOf("repitem") >= 0 && ahHtml.indexOf("天后") >= 0) ||
+  ahHtml.indexOf("未来 60 天内暂无披露安排") >= 0);
 const pickHtml = store["pick-body"].innerHTML;
 assert("每日推荐表新增「财报」列", pickHtml.indexOf("<th>财报</th>") >= 0);
 // 财报季空窗时（所有披露日都在过去）推荐表本就不该有 repchip；有未来披露才要求出现。

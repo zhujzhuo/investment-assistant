@@ -264,6 +264,20 @@
       riseToLeave: (g.close > 0 && o.close > 0) ? (g.pe / curPe - 1) : null  // 已达标时：再涨多少离开该档
     };
   }
+  // 「按当日现价」档位：把当前点位折算成隐含 PE（收盘锚 PE × 现价 / 收盘锚点位，盈利不变），
+  // 再对照 gates（10 年日频 PE 序列反查的 20/40/60/80 分位门槛）重定档。
+  // 与收盘锚 tierIdx 同源，只是把「收盘 PE」换成「当前点位隐含 PE」，故刷新行情后金额会跟着变。
+  function broadLiveTier(o) {
+    var L = BR.ladder || [];
+    if (!o || o.sampleShort || !o.gates || !o.gates.length || !(o.pe > 0) || !(o.close > 0) || !L.length) return null;
+    var ref = o.closeRef || o.close;
+    var curPe = o.pe * o.close / ref;
+    for (var i = 0; i < o.gates.length; i++) {
+      if (curPe <= o.gates[i].pe) return { idx: i, tier: L[i] || null, curPe: curPe };
+    }
+    var last = L.length - 1;
+    return { idx: last, tier: L[last] || null, curPe: curPe };
+  }
   function gapCell(gap, label, deeperText) {
     if (!gap) return '<span class="muted small">样本不足</span>';
     var g = gap.gate;
@@ -287,20 +301,47 @@
       };
     });
   };
-  // 暴露给测试：返回每个指数的档位与本期定投金额（口径唯一真源）
+  // 暴露给测试：本期执行清单的唯一真源。
+  // total / amount 保持「收盘锚档位」口径（与微信提醒、历史测试一致）；
+  // liveTotal / liveAmount 是「按当日现价重定档」口径，页面主推荐用它，两者差额 delta 一目了然。
   window._broadExpose = function () {
     var list = BR.list || [], base = dcaBase(), uni = DCA_UNIVERSES[dcaUni()];
     var sel = uni.codes ? list.filter(function (o) { return uni.codes.indexOf(o.code) >= 0; }) : list.slice();
     var per = sel.length ? base / sel.length : 0;
+    var L = BR.ladder || [], pmap = {};
+    if (BR.prev && BR.prev.list) BR.prev.list.forEach(function (p) { pmap[p.code] = p; });
+    var rows = sel.map(function (o) {
+      var t = broadTier(o), lt = broadLiveTier(o);
+      var refAmt = t ? Math.round(per * t.mult) : 0;
+      var liveAmt = (lt && lt.tier) ? Math.round(per * lt.tier.mult) : 0;
+      var p = pmap[o.code] || null, pv = null;
+      if (p) {
+        var pt = (p.tierIdx != null && L[p.tierIdx]) ? L[p.tierIdx] : null;
+        pv = {
+          asOf: BR.prev.asOf, pe: p.pe, pct10y: p.pePct10y,
+          tier: pt ? pt.label : null, amount: pt ? Math.round(per * pt.mult) : 0,
+          dPct: (o.pePct10y != null && p.pePct10y != null) ? Math.round((o.pePct10y - p.pePct10y) * 10) / 10 : null,
+          crossTier: !!(t && pt && t.label !== pt.label)
+        };
+      }
+      return {
+        code: o.code, name: o.name, pct10y: o.pePct10y, chg: o.chg, close: o.close,
+        tier: t ? t.label : null, mult: t ? t.mult : null, amount: refAmt,
+        liveTier: (lt && lt.tier) ? lt.tier.label : null,
+        liveLevel: lt ? lt.idx : null,
+        liveMult: (lt && lt.tier) ? lt.tier.mult : null,
+        liveAmount: liveAmt, delta: liveAmt - refAmt,
+        livePe: lt ? Math.round(lt.curPe * 100) / 100 : null,
+        prev: pv
+      };
+    });
     return {
-      base: base, uni: dcaUni(), total: sel.reduce(function (s, o) {
-        var t = broadTier(o); return s + (t ? Math.round(per * t.mult) : 0);
-      }, 0),
-      rows: sel.map(function (o) {
-        var t = broadTier(o);
-        return { code: o.code, name: o.name, pct10y: o.pePct10y, tier: t ? t.label : null,
-          mult: t ? t.mult : null, amount: t ? Math.round(per * t.mult) : 0 };
-      })
+      base: base, uni: dcaUni(), asOf: BR.asOf, prevAsOf: BR.prev ? BR.prev.asOf : null,
+      total: rows.reduce(function (s, r) { return s + r.amount; }, 0),
+      liveTotal: rows.reduce(function (s, r) { return s + r.liveAmount; }, 0),
+      rows: rows,
+      priority: rows.slice().sort(function (a, b) { return b.liveAmount - a.liveAmount; })
+        .map(function (r) { return r.name; })
     };
   };
   function renderBroad() {
@@ -392,7 +433,7 @@
       '<div class="note" style="margin-top:10px"><b>怎么读：</b>① 跌幅是「从当前点位到门槛点位」的距离，' +
       'PE 与点位同比例的前提是<b>盈利不变</b>——财报季盈利变化会移动门槛，不是固定点位；' +
       '② 门槛随 10 年滚动窗口每日微调，今天算出的点位不等于一个月后的；' +
-      '③ 跌幅按现价实时折算，但<b>定投档位与微信提醒只看收盘 PE 分位</b>，盘中跌破门槛不会立刻改档，收盘后才跨档；' +
+      '③ 跌幅按现价实时折算，「本期执行清单」另按现价给出今日档位与金额；但<b>定投档位与微信提醒只看收盘 PE 分位</b>，盘中跌破门槛不会立刻改档，收盘后才跨档；' +
       '④ 已达标的那一格给「再涨多少离开该档」，用来判断加倍扣款的窗口还有多宽，不是卖出信号。</div></div>';
 
     // ③ 10 年 PE 走势（月末采样）
@@ -425,35 +466,73 @@
       '不参与自动档位——避免多指标叠出一个谁都算不清的倍数。<br>' +
       '<b>低估不等于马上涨。</b>分位是相对自身历史的位置，不代表未来收益；档位只决定「这一期投多少钱」，不预测点位。</div></div>';
 
-    // ⑤ 本期执行清单（可改基准金额与组合）
-    var base = dcaBase(), uniKey = dcaUni(), uni = DCA_UNIVERSES[uniKey];
-    var sel = uni.codes ? list.filter(function (o) { return uni.codes.indexOf(o.code) >= 0; }) : list.slice();
-    var per = sel.length ? base / sel.length : 0, total = 0;
-    h += '<div class="card"><h3>本期执行清单（每月一期，从新增资金 / 货币端划入）</h3>' +
+    // ⑤ 本期执行清单（按当日现价实时重算；收盘锚金额作对照，微信提醒仍以收盘锚为准）
+    var EX = window._broadExpose(), exRows = EX.rows;
+    var crossToday = exRows.filter(function (r) { return r.liveTier && r.tier && r.liveTier !== r.tier; });
+    var prevChanged = exRows.filter(function (r) { return r.prev && (r.prev.crossTier || r.prev.dPct !== 0); });
+    var prevTotal = exRows.reduce(function (s, r) { return s + (r.prev ? r.prev.amount : 0); }, 0);
+    h += '<div class="card"><h3>本期执行清单（按当日现价实时重算 · 每月一期）</h3>' +
+      '<div class="muted small" style="margin-bottom:8px">估值锚 <b>' + esc(EX.asOf) + '</b> 收盘' +
+      (EX.prevAsOf ? '（上期 <b>' + esc(EX.prevAsOf) + '</b>）' : '') +
+      '；金额按<b>当前点位</b>折算的隐含 PE 对照 10 年分位门槛重定档，点「↻ 刷新行情」或每日数据更新后都会重算。' +
+      '括号内为收盘锚金额（与微信提醒同口径）。</div>' +
       '<div class="kvg k2" style="margin:4px 0 10px">' +
-      '<div class="muted">每期基准金额</div><div><input id="dca-base" type="number" min="100" step="100" value="' + base +
+      '<div class="muted">每期基准金额</div><div><input id="dca-base" type="number" min="100" step="100" value="' + EX.base +
       '" onchange="window._dcaSetBase(this.value)" style="width:130px;padding:5px 8px;border:1px solid #c7d2fe;border-radius:6px;font-family:inherit"> 元</div>' +
       '<div class="muted">定投组合</div><div><select id="dca-uni" onchange="window._dcaSetUni(this.value)" style="padding:5px 8px;border:1px solid #c7d2fe;border-radius:6px;font-family:inherit;max-width:100%">';
     for (var uk in DCA_UNIVERSES) {
       if (!Object.prototype.hasOwnProperty.call(DCA_UNIVERSES, uk)) continue;
-      h += '<option value="' + uk + '"' + (uk === uniKey ? ' selected' : '') + '>' + esc(DCA_UNIVERSES[uk].name) + '</option>';
+      h += '<option value="' + uk + '"' + (uk === EX.uni ? ' selected' : '') + '>' + esc(DCA_UNIVERSES[uk].name) + '</option>';
     }
     h += '</select></div></div><div class="tbl-scroll"><table class="tbl"><thead><tr>' +
-      '<th>指数</th><th>均分基准</th><th>档位 / 倍数</th><th>本期金额</th><th>场内 ETF</th></tr></thead><tbody>';
-    for (var r = 0; r < sel.length; r++) {
-      var o2 = sel[r], t3 = broadTier(o2), amt = t3 ? Math.round(per * t3.mult) : 0;
-      total += amt;
-      h += '<tr><td><b>' + esc(o2.name) + '</b></td><td>' + Math.round(per).toLocaleString() + ' 元</td>' +
-        '<td>' + tierTag(t3) + '</td><td><b>¥ ' + amt.toLocaleString() + '</b></td>' +
-        '<td class="muted small">' + esc(o2.etfName) + '（' + esc(o2.etf.replace(/^sh|^sz/, "")) + '）</td></tr>';
+      '<th>指数</th><th>涨跌</th><th>收盘锚档位</th><th>今日档位（按现价）</th><th>本期建议金额</th><th>较上期</th><th>场内 ETF</th></tr></thead><tbody>';
+    for (var r = 0; r < exRows.length; r++) {
+      var er = exRows[r], eo = list.filter(function (x) { return x.code === er.code; })[0] || {};
+      var liveCol = er.liveLevel == null ? "#8a93a3" : (TIER_COLOR[er.liveLevel] || "#5b6472");
+      h += '<tr><td><b>' + esc(er.name) + '</b><div class="muted small">现价 ' + num(er.close, 2) + ' 点</div></td>' +
+        '<td class="' + cls(er.chg) + '">' + (er.chg > 0 ? "+" : "") + pct(er.chg, 1) + '</td>' +
+        '<td class="muted small">' + esc(er.tier || "—") + ' · ' + (er.mult == null ? "—" : er.mult + "×") + '</td>' +
+        '<td><b style="color:' + liveCol + '">' + esc(er.liveTier || "样本不足") + '</b>' +
+          '<div class="muted small">隐含 PE ' + num(er.livePe, 2) + ' · ' + (er.liveMult == null ? "—" : er.liveMult + "×") + '</div></td>' +
+        '<td><b>¥ ' + er.liveAmount.toLocaleString() + '</b>' +
+          '<div class="muted small">收盘锚 ¥' + er.amount.toLocaleString() +
+          (er.delta !== 0 ? ' · <b style="color:' + (er.delta > 0 ? "#1746b3" : "#5b6472") + '">' +
+            (er.delta > 0 ? "+" : "") + er.delta.toLocaleString() + '</b>' : '') + '</div></td>' +
+        '<td class="small">' + (er.prev ?
+          (er.prev.crossTier ? '<b style="color:#1746b3">' + esc(er.prev.tier || "—") + ' → ' + esc(er.tier || "—") + '</b><br>' : '') +
+          '分位 ' + num(er.prev.pct10y, 1) + '% → ' + num(er.pct10y, 1) + '%' +
+          (er.prev.dPct !== 0 && er.prev.dPct != null ? '（' + (er.prev.dPct > 0 ? "+" : "") + num(er.prev.dPct, 1) + 'pp）' : '') +
+          '<div class="muted small">上期 ¥' + er.prev.amount.toLocaleString() + '</div>' :
+          '<span class="muted">—</span>') + '</td>' +
+        '<td class="muted small">' + esc(eo.etfName || "") + '（' + esc(String(eo.etf || "").replace(/^sh|^sz/, "")) + '）</td></tr>';
     }
     h += '</tbody></table></div>' +
-      '<div class="verdict" style="margin-top:10px;padding:10px 12px;border-radius:8px"><b>本期合计：¥ ' + total.toLocaleString() +
-      '</b>（基准 ' + base.toLocaleString() + ' 元 × 各档倍数，按 ' + sel.length + ' 只均分）。' +
-      '金额只是按档位算出的扣款建议，不是必须一次买满；分 2~3 批在月内扣完更稳。</div>' +
-      '<div class="muted small" style="margin-top:8px">默认组合说明：<b>中证800 = 沪深300 + 中证500</b>、上证50 ⊂ 沪深300，' +
+      '<div class="verdict" style="margin-top:10px;padding:10px 12px;border-radius:8px">' +
+      '<b>今日建议合计：¥ ' + EX.liveTotal.toLocaleString() + '</b>（按当日现价档位）' +
+      '<div class="small" style="margin-top:6px">收盘锚合计 ¥' + EX.total.toLocaleString() +
+      (EX.liveTotal !== EX.total ? '（按现价 ' + (EX.liveTotal > EX.total ? "+" : "") + (EX.liveTotal - EX.total).toLocaleString() + ' 元）' : '') +
+      '　·　上期（' + esc(EX.prevAsOf || "—") + '）合计 ¥' + prevTotal.toLocaleString() +
+      (EX.liveTotal !== prevTotal ? ' → <b>本期 ' + (EX.liveTotal > prevTotal ? "+" : "") + (EX.liveTotal - prevTotal).toLocaleString() + ' 元</b>' : '') + '</div>' +
+      '<div class="small" style="margin-top:6px">基准 ' + EX.base.toLocaleString() + ' 元 × 今日档位倍数，按 ' + exRows.length + ' 只均分；' +
+      '<b>今日优先顺序：</b>' + esc(EX.priority.join(' → ')) + '（金额高＝按今日估值更便宜，不是预测涨跌）。' +
+      '分 2~3 批在月内扣完更稳。</div></div>';
+    h += '<div class="note" style="margin-top:10px"><b>本期变动说明：</b><br>' +
+      (prevChanged.length ? '<b>较上期（' + esc(EX.prevAsOf || "—") + '）：</b>' + prevChanged.map(function (r) {
+        return esc(r.name) + ' 分位 ' + num(r.prev.pct10y, 1) + '% → ' + num(r.pct10y, 1) + '%' +
+          (r.prev.crossTier ? '（' + esc(r.prev.tier) + ' → ' + esc(r.tier) + '，¥' + r.prev.amount.toLocaleString() + ' → ¥' + r.amount.toLocaleString() + '）' : '');
+      }).join('；') + '<br>' : '') +
+      '<b>今日实时：</b>' + (crossToday.length ? crossToday.map(function (r) {
+        return esc(r.name) + ' 今日 ' + (r.chg > 0 ? "+" : "") + num(r.chg, 1) + '%，按现价隐含 PE ' + num(r.livePe, 2) +
+          ' 从「' + esc(r.tier) + '」变为「' + esc(r.liveTier) + '」，金额 ¥' + r.amount.toLocaleString() +
+          ' → <b>¥' + r.liveAmount.toLocaleString() + '</b>';
+      }).join('<br>') : '当前点位与估值锚一致，今日档位＝收盘锚档位；点「↻ 刷新行情」拿到盘中价后会自动重算。') + '</div>';
+    h += '<div class="muted small" style="margin-top:8px">默认组合说明：<b>中证800 = 沪深300 + 中证500</b>、上证50 ⊂ 沪深300，' +
       '同时定投 300/500/800/50 会重复暴露同一批大盘股；科创50 与上证50 当前一个 ERP 极薄、一个 10 年分位很高，' +
-      '所以默认只投「中证800（大中盘）+ 中证1000（小盘）」。想投别的用上方下拉切换。</div></div>';
+      '所以默认只投「中证800（大中盘）+ 中证1000（小盘）」。想投别的用上方下拉切换。</div>' +
+      '<div class="note" style="margin-top:8px"><b>口径：</b>「今日档位」＝当前点位折算的隐含 PE（收盘锚 PE × 现价 / 收盘锚点位，假设盈利不变）' +
+      '对照 10 年 PE 分位门槛重定档；<b>收盘锚档位与微信提醒仍只看收盘 PE 分位</b>，盘中跌破门槛不会立刻改档、收盘后才跨档。' +
+      '涨跌列在刷新行情后为实时当日涨跌，未刷新时为官网快照涨跌；门槛随 10 年滚动窗口每日微调，财报盈利变化会移动门槛。' +
+      '「较上期」金额按当前基准重算，仅为可比口径，不是历史实投记录。</div></div>';
 
     // ⑤b 定投标的推荐（每指数 2 只场内 ETF + 2 只场外联接 A 类）
     // 数据来自 BROAD.funds（fetch-index-funds.js 季度复核生成，内联进 data/index.js），不随盘中行情变化
@@ -466,7 +545,8 @@
       }
       var fh = '<div class="card"><h3>🎯 定投标的推荐（每指数 2 只场内 ETF + 2 只场外联接 A 类）</h3>' +
         '<div class="muted small" style="margin-bottom:8px">规模与跟踪误差截至 <b>' + esc(FD.asOf) + '</b>，费率核于 ' + esc(FD.feeAsOf) +
-        '；数据来自基金公司/天天基金公开披露与实测，季度复核（脚本 <b>fetch-index-funds.js</b>）。' +
+        '；数据来自基金公司/天天基金公开披露与实测，<b>季度复核</b>（脚本 <b>fetch-index-funds.js</b>），' +
+        '与上方估值锚日期不同属正常——基金规模 / 费率是季度披露值，不随每日行情变动。' +
         '跟踪误差 = 近 250 交易日「基金日净值增长率 − 对应全收益指数日收益」的年化标准差，越小越贴合指数。</div>';
       for (var gi = 0; gi < fgroups.length; gi++) {
         var fG = fgroups[gi].g;

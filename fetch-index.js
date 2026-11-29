@@ -102,6 +102,25 @@ function bond10y() {
     return (typeof v === "number" && v > 0) ? v : 1.75;
   } catch (e) { return 1.75; }
 }
+// 上期基线：写盘前读取现有快照，供「本期执行清单」显示较上期的分位/档位/金额变化。
+// 同日重跑（asOf 相同）不覆盖 prev，避免把上期冲成同一天。
+function readPrev(asOf) {
+  try {
+    const src = fs.readFileSync(OUT, "utf8");
+    const g = { window: {} };
+    new Function("window", src)(g.window);
+    const old = g.window.BROAD;
+    if (!old || !old.list || !old.asOf) return null;
+    if (old.asOf === asOf) return old.prev || null;
+    return {
+      asOf: old.asOf,
+      list: old.list.map((o) => ({
+        code: o.code, pe: o.pe, pePct10y: o.pePct10y,
+        tierIdx: o.tierIdx == null ? null : o.tierIdx, close: o.close
+      }))
+    };
+  } catch (e) { return null; }
+}
 
 (async function () {
   const end = todayStr();
@@ -199,7 +218,8 @@ function bond10y() {
     minSampleDays: MIN_SAMPLE,
     ladder: LADDER,
     list: list,
-    funds: FUNDS
+    funds: FUNDS,
+    prev: readPrev(asOf)
   };
   fs.writeFileSync(OUT, "// 宽基指数估值与定投档位（自动生成，勿手改）\n" +
     "// 生成脚本：fetch-index.js ｜ 数据源：中证指数官网 + data/asset.js 国债锚\n" +

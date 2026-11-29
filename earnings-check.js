@@ -56,7 +56,10 @@ function softAssert(name, code, fn) {
 softAssert("兆易单季同比为正（存储周期）", "sh603986", (x) => x.npYoY > 100);
 softAssert("腾讯含港股季度预期口径", "hk00700", (x) => x.vsCons != null);
 softAssert("腾讯 vs 预期为有限值", "hk00700", (x) => isFinite(x.vsCons) && Math.abs(x.vsCons) < 50);
-softAssert("阿里标记口径不可靠", "hk09988", (x) => !!x.qUnreliable);
+// 数据源是否返回累计口径会随期次变化：校验业务规则（不混用环比、单季净利可用），
+// 而不是写死必须有 qUnreliable 字段——标记消失但环比仍弃用时，口径处理依然正确。
+softAssert("阿里口径处理（标记不可靠或弃用环比，不混用环比）", "hk09988",
+  (x) => (!!x.qUnreliable || x.npQoQ == null) && x.npQYi != null);
 softAssert("阿里弃用环比（npQoQ 空）", "hk09988", (x) => x.npQoQ == null);
 
 // ---------- 4. 页面渲染（DOM 桩） ----------

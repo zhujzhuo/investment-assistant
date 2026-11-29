@@ -59,6 +59,11 @@ assert("门槛点位 = 收盘锚 × 门槛PE/PE（盈利不变）", B.list.every
   o.gates.every(g => Math.abs(g.close - o.closeRef * g.pe / o.pe) < 1.5)));
 assert("生成脚本按分位反查门槛（quantile，非拍脑袋阈值）", /const gates = LADDER\.filter/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
   /quantile\(sorted, t\.max \/ 100\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
+assert("带上期基线（供清单显示较上期变化）", !!B.prev && /^\d{4}-\d{2}-\d{2}$/.test(B.prev.asOf) &&
+  B.prev.asOf < B.asOf && B.prev.list.length === 6 &&
+  B.prev.list.every(p => p.pe > 0 && p.pePct10y != null && p.tierIdx != null));
+assert("生成脚本写盘前读取旧快照生成 prev", /function readPrev\(asOf\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
+  /prev: readPrev\(asOf\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
 
 // 定投标的推荐（BROAD.funds，由 fetch-index-funds.js 季度复核生成）
 const F = B.funds;
@@ -107,7 +112,14 @@ assert("结论卡提示 5y/10y 与 ERP 背离", html.indexOf("背离") >= 0 && h
 assert("估值总览含 10年分位 / ERP / 52周位置", html.indexOf("10年分位") >= 0 && html.indexOf("52周位置") >= 0);
 assert("10 年 PE 走势含 SVG", html.indexOf("<svg") >= 0 && html.indexOf("10 年 PE 走势") >= 0);
 assert("定投档位表含 5 档", html.indexOf("低估定投档位") >= 0 && B.ladder.every(t => html.indexOf(t.label) >= 0));
-assert("本期执行清单含基准金额与合计", html.indexOf("每期基准金额") >= 0 && html.indexOf("本期合计") >= 0);
+assert("本期执行清单含基准金额与今日建议合计", html.indexOf("每期基准金额") >= 0 && html.indexOf("今日建议合计") >= 0);
+assert("清单按当日现价实时重算（标题/今日档位/优先顺序）", html.indexOf("按当日现价实时重算") >= 0 &&
+  html.indexOf("今日档位（按现价）") >= 0 && html.indexOf("今日优先顺序") >= 0);
+assert("清单含较上期变化与本期变动说明", html.indexOf("较上期") >= 0 &&
+  html.indexOf("本期变动说明") >= 0 && html.indexOf(B.prev.asOf) >= 0 && /上期（[\d-]+）合计 ¥/.test(html));
+assert("推荐板块注明基金数据为季度快照（不与估值锚混用）", html.indexOf("季度披露值，不随每日行情变动") >= 0);
+assert("清单同时给出收盘锚合计作对照", html.indexOf("收盘锚合计") >= 0 && html.indexOf("与微信提醒同口径") >= 0);
+assert("清单说明隐含 PE 与盈利不变口径", html.indexOf("隐含 PE") >= 0 && html.indexOf("现价 / 收盘锚点位") >= 0);
 assert("组合接入说明不动存量仓位", html.indexOf("不动") >= 0 && html.indexOf("新增资金") >= 0);
 assert("成分重叠提示（中证800=300+500）", html.indexOf("中证800 = 沪深300 + 中证500") >= 0);
 assert("提醒策略含云端 10:15 与同档不重推", html.indexOf("10:15") >= 0 && html.indexOf("同档不重推") >= 0);
@@ -168,6 +180,21 @@ b0.close = Math.round(closeBak * 0.95 * 100) / 100;   // 模拟盘中下跌 5%
 const G2 = window._broadGapExpose();
 assert("现价下跌后距低估跌幅同步缩小、档位不变", G2[0].drop20 < gapBak && G2[0].tier === G[0].tier);
 b0.close = closeBak;
+
+console.log("== 4c. 执行清单按当日现价重算 ==");
+const X = window._broadExpose();
+assert("暴露上期日期与今日建议合计", !!X.prevAsOf && X.prevAsOf < X.asOf && X.liveTotal >= 0);
+assert("未刷新行情时今日档位＝收盘锚档位、金额一致",
+  X.rows.every(r => r.liveTier === r.tier && r.liveAmount === r.amount));
+assert("每行带较上期分位 / 档位 / 金额", X.rows.every(r => r.prev && r.prev.pct10y != null && r.prev.amount >= 0));
+assert("本轮数据较上期确有变化（分位或跨档）", X.rows.some(r => r.prev.dPct !== 0 || r.prev.crossTier));
+assert("优先顺序按今日金额降序且覆盖所有行", X.priority.length === X.rows.length);
+const bx = B.list.filter(o => o.code === X.rows[0].code)[0], closeBak2 = bx.close;
+bx.close = Math.round(closeBak2 * 0.8 * 100) / 100;   // 模拟盘中大跌 20%
+const X2 = window._broadExpose();
+assert("盘中大跌后今日金额不减、收盘锚金额不变", X2.liveTotal >= X.liveTotal && X2.total === X.total &&
+  X2.rows.some(r => r.liveAmount > r.amount));
+bx.close = closeBak2;
 
 console.log("== 5. 微信提醒：跨档才推、同档不推、首次建基线 ==");
 const STATE_F = path.join(DIR, "data", "alert-state.json");
