@@ -1,37 +1,37 @@
 // 名单归档基线 + 与上期变动（gen-baseline.js 自动生成，每日 18:00 覆盖；请勿手改）
 window.IA_BASELINE = {
  "version": 1,
- "asOf": "2026-11-27",
- "prevAsOf": "2026-11-26",
+ "asOf": "2026-11-30",
+ "prevAsOf": "2026-11-27",
  "lists": {
   "picks": {
    "steady": [
     {
      "code": "sz000651",
      "name": "格力电器",
-     "reason": "股息率 7.4%，PE 9.1 倍，PB 1.50"
+     "reason": "股息率 7.5%，PE 9.0 倍，PB 1.49"
     },
     {
      "code": "sz000568",
      "name": "泸州老窖",
-     "reason": "股息率 7.3%，PE 20.2 倍，PB 2.46"
+     "reason": "股息率 7.3%，PE 20.3 倍，PB 2.47"
     },
     {
      "code": "sz000858",
      "name": "五粮液",
-     "reason": "股息率 7.1%，PE 23.1 倍，PB 2.38"
+     "reason": "股息率 7.1%，PE 23.0 倍，PB 2.37"
     }
    ],
    "growth": [
     {
      "code": "hk00700",
      "name": "腾讯控股",
-     "reason": "2026H1 净利 +15.8% · ROE(TTM) 10.2% · PE 11.6 倍"
+     "reason": "2026H1 净利 +15.8% · ROE(TTM) 10.2% · PE 11.9 倍"
     },
     {
      "code": "sz300750",
      "name": "宁德时代",
-     "reason": "2026H1 净利 +42.0% · ROE(TTM) 22.4% · PE 11.4 倍"
+     "reason": "2026H1 净利 +42.0% · ROE(TTM) 22.4% · PE 11.5 倍"
     },
     {
      "code": "sh603259",
@@ -79,15 +79,21 @@ window.IA_BASELINE = {
      "score": 6.7
     },
     {
+     "code": "hk09988",
+     "name": "阿里巴巴",
+     "dist": -15.5,
+     "score": 7
+    },
+    {
      "code": "hk00700",
      "name": "腾讯控股",
-     "dist": -12.5,
+     "dist": -10.7,
      "score": 8.4
     },
     {
      "code": "hk00941",
      "name": "中国移动",
-     "dist": 24.4,
+     "dist": 24,
      "score": 7.2
     },
     {
@@ -101,34 +107,28 @@ window.IA_BASELINE = {
      "name": "招商银行",
      "dist": 25.4,
      "score": 7.5
-    },
-    {
-     "code": "hk00388",
-     "name": "香港交易所",
-     "dist": 28.1,
-     "score": 8.2
     }
    ],
    "alts": [
-    {
-     "code": "hk09988",
-     "name": "阿里巴巴",
-     "dist": -16.2
-    },
     {
      "code": "sz300274",
      "name": "阳光电源",
      "dist": -5.1
     },
     {
-     "code": "hk06181",
-     "name": "老铺黄金",
-     "dist": -3.8
-    },
-    {
      "code": "sh603259",
      "name": "药明康德",
      "dist": -0.3
+    },
+    {
+     "code": "hk06181",
+     "name": "老铺黄金",
+     "dist": 0.5
+    },
+    {
+     "code": "hk09992",
+     "name": "泡泡玛特",
+     "dist": 3.8
     }
    ]
   },
@@ -446,7 +446,21 @@ window.IA_BASELINE = {
  },
  "changes": {
   "picks": [],
-  "formal": [],
+  "formal": [
+   {
+    "dir": "in",
+    "scope": "formal",
+    "tag": "已达买点",
+    "name": "阿里巴巴",
+    "reason": "距老唐买点 已跌进（-15.5%），综合分 7.0"
+   },
+   {
+    "dir": "out",
+    "scope": "formal",
+    "name": "香港交易所",
+    "reason": "距老唐买点 +31%，超出 30% 观察窗（26 周内够不着）"
+   }
+  ],
   "us": [],
   "pool": []
  }
