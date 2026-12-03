@@ -1,20 +1,20 @@
 // 名单归档基线 + 与上期变动（gen-baseline.js 自动生成，每日 18:00 覆盖；请勿手改）
 window.IA_BASELINE = {
  "version": 1,
- "asOf": "2026-12-02",
- "prevAsOf": "2026-11-30",
+ "asOf": "2026-12-03",
+ "prevAsOf": "2026-12-02",
  "lists": {
   "picks": {
    "steady": [
     {
      "code": "sz000651",
      "name": "格力电器",
-     "reason": "股息率 7.5%，PE 9.0 倍，PB 1.48"
+     "reason": "股息率 7.5%，PE 9.0 倍，PB 1.49"
     },
     {
      "code": "sz000568",
      "name": "泸州老窖",
-     "reason": "股息率 7.1%，PE 21.0 倍，PB 2.56"
+     "reason": "股息率 7.0%，PE 21.1 倍，PB 2.57"
     },
     {
      "code": "sz000858",
@@ -36,7 +36,7 @@ window.IA_BASELINE = {
     {
      "code": "sh603259",
      "name": "药明康德",
-     "reason": "2026H1 净利 +29.4% · ROE(TTM) 26.0% · PE 17.2 倍"
+     "reason": "2026H1 净利 +29.4% · ROE(TTM) 26.0% · PE 17.5 倍"
     }
    ],
    "rotate": [
@@ -79,21 +79,15 @@ window.IA_BASELINE = {
      "score": 6.7
     },
     {
-     "code": "hk09988",
-     "name": "阿里巴巴",
-     "dist": -17.5,
-     "score": 7
-    },
-    {
      "code": "hk00700",
      "name": "腾讯控股",
-     "dist": -14.8,
+     "dist": -15,
      "score": 8.4
     },
     {
      "code": "hk00941",
      "name": "中国移动",
-     "dist": 24.6,
+     "dist": 23.8,
      "score": 7.2
     },
     {
@@ -107,13 +101,19 @@ window.IA_BASELINE = {
      "name": "招商银行",
      "dist": 25.4,
      "score": 7.5
+    },
+    {
+     "code": "hk00388",
+     "name": "香港交易所",
+     "dist": 28.5,
+     "score": 8.2
     }
    ],
    "alts": [
     {
-     "code": "hk06181",
-     "name": "老铺黄金",
-     "dist": -7.2
+     "code": "hk09988",
+     "name": "阿里巴巴",
+     "dist": -18.2
     },
     {
      "code": "sz300274",
@@ -121,14 +121,14 @@ window.IA_BASELINE = {
      "dist": -5.1
     },
     {
-     "code": "sh603259",
-     "name": "药明康德",
-     "dist": -0.3
+     "code": "hk06181",
+     "name": "老铺黄金",
+     "dist": -4.2
     },
     {
      "code": "hk09992",
      "name": "泡泡玛特",
-     "dist": 0.6
+     "dist": -1.8
     }
    ]
   },
@@ -446,7 +446,21 @@ window.IA_BASELINE = {
  },
  "changes": {
   "picks": [],
-  "formal": [],
+  "formal": [
+   {
+    "dir": "in",
+    "scope": "formal",
+    "tag": "进入观察窗",
+    "name": "香港交易所",
+    "reason": "距老唐买点 +28.5%，综合分 8.2"
+   },
+   {
+    "dir": "out",
+    "scope": "formal",
+    "name": "阿里巴巴",
+    "reason": "象限配额内被反超，转入备选池（距买点 +-18.2%）"
+   }
+  ],
   "us": [],
   "pool": []
  }
