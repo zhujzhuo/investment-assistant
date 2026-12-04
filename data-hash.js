@@ -15,7 +15,8 @@ const FILES = [
   "data/baseline.js",
   "data/reports.js",
   "data/snap-all.js",
-  "data/index.js"
+  "data/index.js",
+  "data/supply.js"
 ];
 
 const h = crypto.createHash("sha256");

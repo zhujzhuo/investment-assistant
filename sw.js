@@ -1,5 +1,6 @@
 // 投资助理 Service Worker
-// 策略（v49，2026-11-29）：**全部同源资源「网络优先 + 离线回退缓存」**。
+// 策略（v50，2026-12-05）：**全部同源资源「网络优先 + 离线回退缓存」**。
+// v50：新增「📊 供需分析」页（需求景气 / 供给定价权 / 竞争强度 / 利润挤压四维 + 供需象限 + 6 个深度专题），app.js / index.html / data/supply.js 均变更。
 // v49：宽基「本期执行清单」按当日现价实时重算档位与金额（隐含 PE 对照 10 年分位门槛），新增 prev 上期基线、较上期变化、今日优先顺序；快照同步到 11-27；app.js / data/index.js 均变更。
 // v48：宽基指数页新增「📉 距低估还要跌多少」（10 年 PE 分位门槛 → 门槛 PE / 目标点位 / 需跌幅），app.js 与 data/index.js 均变更。
 // v47：宽基指数页新增「🎯 定投标的推荐」（24 只场内/场外基金费率·规模·实测跟踪误差），app.js 与 data/index.js 均变更。
@@ -8,7 +9,7 @@
 // 旧 index.html + 旧 app.js：新功能（如「📋 操作手册」tab）上线后手机端看不见；更糟的是
 // 带 ?t= 时间戳打开能拿到新 HTML，但 app.js 仍命中旧缓存，出现「新导航 + 旧代码」不匹配，
 // 点新 tab 直接空白。统一网络优先后，在线时每次打开都取最新，离线时用缓存兜底（PWA 仍可用）。
-const CACHE = "ia-cache-v49";
+const CACHE = "ia-cache-v50";
 const SHELL = [
   "./",
   "./index.html",
@@ -35,7 +36,8 @@ const DATA_ASSETS = [
   "./data/earnings.js",
   "./data/comps.js",
   "./data/snap-all.js",
-  "./data/index.js"
+  "./data/index.js",
+  "./data/supply.js"
 ];
 
 self.addEventListener("install", function (e) {

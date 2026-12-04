@@ -7,6 +7,8 @@
   var UDEF = window.US_PORTFOLIO_DEFAULT || { steady: 40, growth: 35, rotate: 20, tenx: 5 };
   // 宽基指数估值与定投档位（data/index.js；缺失时给空壳，页面会提示数据未加载）
   var BR = window.BROAD || { asOf: "", bond10y: 1.75, ladder: [], list: [] };
+  // 供需分析（data/supply.js；缺失时给空壳，页面会提示数据未加载，不影响其他 tab）
+  var SD = window.SUPPLY || { asOf: "", financeAsOf: "", sectors: [], stocks: {}, deep: [], chains: [], highlights: [], watchlist: [], dims: [], disclaimer: "" };
   // 观察池：与主池同结构但 watch 标记（不进推荐/建仓/组合），行情同样实时刷新；去重防呆
   var WATCH = (window.WATCH || []).filter(function (w) { return w && w.code && !S.some(function (s) { return s.code === w.code; }); });
 
@@ -137,7 +139,7 @@
   // ---------- 标签页 ----------
   // 2026-10-10 合并：市场雷达 / 好公司筛选 / 每日推荐 / 投资组合 四页并成一个「🧺 A股港股」页（版式同「美股组合」）
   // 顺序与 index.html 导航一致（2026-11-26：宽基指数移到 A股港股 之后，即第 3 位）
-  var tabs = ["plan", "ah", "broad", "divcmp", "fund", "playbook", "detail", "us", "backtest", "report", "history"];
+  var tabs = ["plan", "ah", "broad", "supply", "divcmp", "fund", "playbook", "detail", "us", "backtest", "report", "history"];
   // 旧页面名兼容映射（页面内旧链接、历史书签与测试脚本仍可用）
   var TAB_ALIAS = { radar: "ah", screen: "ah", pick: "ah", portfolio: "ah" };
   var curTab = "plan";
@@ -165,7 +167,8 @@
     // 用户看到的是离开前的旧标的/旧估值法内容（「估值法切了但下面内容不变」的根源之一）。
     // 现在统一重渲染：nav 回来时若有 curDetail 则渲染它，无则渲染默认标的。
     if (t === "detail") safe(renderDetail);
-  if (t === "broad") safe(renderBroad);
+    if (t === "broad") safe(renderBroad);
+    if (t === "supply") safe(renderSupply);
     // 移动端底部 tab 栏可横向滚动：把当前项滚到可见位置
     var nb = $("nav-" + t);
     if (nb && nb.scrollIntoView) { try { nb.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) { } }
@@ -615,6 +618,293 @@
     $("broad-body").innerHTML = h;
   }
   window.renderBroad = renderBroad;
+
+  // ---------- 📊 供需分析（data/supply.js） ----------
+  // 四维：D 需求景气 / S 供给定价权 / C 竞争强度(越高越差) / M 利润挤压(越高越差)
+  // 综合分 =(D + S + (10−C) + (10−M)) / 4；隐含净利率变化 = (1+npg/100)/(1+revg/100)−1，从 data.js 快照实时算。
+  function sdScore(v) { return (v.d + v.s + (10 - v.c) + (10 - v.m)) / 4; }
+  function sdMargin(st) {
+    if (!st || st.revg == null || st.npg == null) return null;
+    var r = 1 + st.revg / 100;
+    if (!isFinite(r) || r <= 0) return null;
+    return ((1 + st.npg / 100) / r - 1) * 100;
+  }
+  function sdColor(sc) {
+    if (sc >= 7) return "#1d4ed8";
+    if (sc >= 5.5) return "#4f8ef7";
+    if (sc >= 4) return "#e8a33d";
+    return "#d92c2c";
+  }
+  // 合并主池 + 观察池与供需评分（唯一真源：SD.stocks）
+  function sdRows() {
+    var pool = (S || []).concat(WATCH || []), out = [];
+    for (var i = 0; i < pool.length; i++) {
+      var st = pool[i], a = SD.stocks[st.code];
+      if (!a) continue;
+      var secName = "—";
+      for (var j = 0; j < SD.sectors.length; j++) if (SD.sectors[j].id === a.sector) { secName = SD.sectors[j].name; break; }
+      out.push({
+        code: st.code, name: st.name, industry: st.industry, pool: a.pool,
+        sector: a.sector, sectorName: secName, d: a.d, s: a.s, c: a.c, m: a.m,
+        score: sdScore(a), tag: a.tag, thesis: a.thesis, valuation: a.valuation,
+        margin: sdMargin(st), revg: st.revg, npg: st.npg, pe: st.pe
+      });
+    }
+    return out;
+  }
+  var sdSortKey = "score", sdPoolKey = "all";
+  function sdSorted(rows) {
+    var arr = rows.filter(function (r) { return sdPoolKey === "all" || r.pool === sdPoolKey; });
+    arr.sort(function (a, b) {
+      if (sdSortKey === "score") return b.score - a.score;
+      if (sdSortKey === "d") return b.d - a.d;
+      if (sdSortKey === "s") return b.s - a.s;
+      if (sdSortKey === "m") return a.m - b.m;
+      if (sdSortKey === "margin") return (b.margin == null ? -1e9 : b.margin) - (a.margin == null ? -1e9 : a.margin);
+      return 0;
+    });
+    return arr;
+  }
+  window._supplySetSort = function (v) { sdSortKey = v; renderSupply(); };
+  window._supplySetPool = function (v) { sdPoolKey = v; renderSupply(); };
+  function sdQuadrantCount(rows) {
+    var q = { best: [], squeeze: [], defense: [], weak: [] };
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.d > 5 && r.s > 5) q.best.push(r.name);
+      else if (r.d > 5) q.squeeze.push(r.name);
+      else if (r.s > 5) q.defense.push(r.name);
+      else q.weak.push(r.name);
+    }
+    return q;
+  }
+  // 暴露给测试：口径唯一真源（评分 / 象限 / 隐含净利率均由此复算）
+  window._supplyExpose = function () {
+    var rows = sdRows();
+    return {
+      asOf: SD.asOf, financeAsOf: SD.financeAsOf, scoreRule: SD.scoreRule, marginFormula: SD.marginFormula,
+      sectorCount: SD.sectors.length, stockCount: rows.length, deepCount: SD.deep.length,
+      sort: sdSortKey, pool: sdPoolKey, quadrant: sdQuadrantCount(rows),
+      visible: sdSorted(rows).map(function (r) { return r.code; }),
+      sectors: SD.sectors.map(function (s) { return { id: s.id, name: s.name, codes: s.codes.slice(), score: sdScore(s) }; }),
+      rows: rows.map(function (r) { return { code: r.code, name: r.name, pool: r.pool, sector: r.sector, d: r.d, s: r.s, c: r.c, m: r.m, score: r.score, margin: r.margin, revg: r.revg, npg: r.npg }; })
+    };
+  };
+  // 供需四象限 SVG：X = 需求景气 D，Y = 供给定价权 S；点色 = 综合分
+  function supplyQuadrantSVG(rows) {
+    var X0 = 62, X1 = 648, Y0 = 28, Y1 = 378, MIDX = X0 + (X1 - X0) / 2, MIDY = Y0 + (Y1 - Y0) / 2;
+    function qx(d) { return X0 + d / 10 * (X1 - X0); }
+    function qy(s) { return Y1 - s / 10 * (Y1 - Y0); }
+    var h = '<svg viewBox="0 0 680 430" width="100%" style="max-width:680px;display:block;margin:0 auto;font-family:inherit" role="img" aria-label="供需四象限散点图">';
+    // 四象限底色
+    h += '<rect x="' + MIDX + '" y="' + Y0 + '" width="' + (X1 - MIDX) + '" height="' + (MIDY - Y0) + '" fill="#eef4ff"/>' +
+      '<rect x="' + MIDX + '" y="' + MIDY + '" width="' + (X1 - MIDX) + '" height="' + (Y1 - MIDY) + '" fill="#fff6e8"/>' +
+      '<rect x="' + X0 + '" y="' + Y0 + '" width="' + (MIDX - X0) + '" height="' + (MIDY - Y0) + '" fill="#f2f7f4"/>' +
+      '<rect x="' + X0 + '" y="' + MIDY + '" width="' + (MIDX - X0) + '" height="' + (Y1 - MIDY) + '" fill="#fdf0f0"/>';
+    // 象限标题
+    h += '<text x="' + (X1 - 10) + '" y="' + (Y0 + 20) + '" text-anchor="end" font-size="12" fill="#1d4ed8">需求旺 · 供给紧（最优象限）</text>' +
+      '<text x="' + (X1 - 10) + '" y="' + (Y1 - 10) + '" text-anchor="end" font-size="12" fill="#b45309">需求旺 · 供给过剩（挤压区）</text>' +
+      '<text x="' + (X0 + 10) + '" y="' + (Y0 + 20) + '" font-size="12" fill="#3f7a5e">需求弱 · 供给紧（防御型）</text>' +
+      '<text x="' + (X0 + 10) + '" y="' + (Y1 - 10) + '" font-size="12" fill="#b04444">需求弱 · 供给过剩（最差）</text>';
+    // 坐标轴与刻度
+    h += '<line x1="' + X0 + '" y1="' + Y1 + '" x2="' + X1 + '" y2="' + Y1 + '" stroke="#9aa4b5" stroke-width="1.2"/>' +
+      '<line x1="' + X0 + '" y1="' + Y0 + '" x2="' + X0 + '" y2="' + Y1 + '" stroke="#9aa4b5" stroke-width="1.2"/>' +
+      '<line x1="' + MIDX + '" y1="' + Y0 + '" x2="' + MIDX + '" y2="' + Y1 + '" stroke="#c7d2e2" stroke-dasharray="4 4"/>' +
+      '<line x1="' + X0 + '" y1="' + MIDY + '" x2="' + X1 + '" y2="' + MIDY + '" stroke="#c7d2e2" stroke-dasharray="4 4"/>';
+    for (var t = 0; t <= 10; t += 2) {
+      h += '<text x="' + qx(t) + '" y="' + (Y1 + 16) + '" text-anchor="middle" font-size="10" fill="#8a93a3">' + t + '</text>' +
+        '<text x="' + (X0 - 8) + '" y="' + (qy(t) + 4) + '" text-anchor="end" font-size="10" fill="#8a93a3">' + t + '</text>';
+    }
+    h += '<text x="' + ((X0 + X1) / 2) + '" y="' + (Y1 + 34) + '" text-anchor="middle" font-size="12" fill="#5b6472">需求景气 D →（右＝旺）</text>' +
+      '<text x="16" y="' + ((Y0 + Y1) / 2) + '" text-anchor="middle" font-size="12" fill="#5b6472" transform="rotate(-90 16 ' + ((Y0 + Y1) / 2) + ')">供给定价权 S →（上＝紧 / 不过剩）</text>';
+    // 散点（带 title 悬浮提示），重点标的加白描边文字
+    var LABEL = { "hk00700": 1, "sz300750": 1, "hk01810": 1, "sh601899": 1, "hk00388": 1, "sz300274": 1 };
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], cx = qx(r.d), cy = qy(r.s), col = sdColor(r.score);
+      h += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (3 + r.score / 4).toFixed(1) +
+        '" fill="' + col + '" fill-opacity="0.82" stroke="#fff" stroke-width="1"><title>' + esc(r.name) +
+        '｜综合 ' + num(r.score, 1) + '｜需求 ' + r.d + ' / 供给 ' + r.s + ' / 竞争 ' + r.c + ' / 挤压 ' + r.m + '</title></circle>';
+      if (LABEL[r.code]) {
+        h += '<text x="' + (cx + 8).toFixed(1) + '" y="' + (cy - 7).toFixed(1) + '" font-size="11" font-weight="600" fill="#1c2333" ' +
+          'stroke="#fff" stroke-width="3" paint-order="stroke">' + esc(r.name) + '</text>';
+      }
+    }
+    // 图例
+    var lg = [["#1d4ed8", "≥7 供需顺"], ["#4f8ef7", "5.5~7"], ["#e8a33d", "4~5.5"], ["#d92c2c", "<4 挤压重"]];
+    for (var k = 0; k < lg.length; k++) {
+      var lx = X0 + k * 150;
+      h += '<circle cx="' + (lx + 6) + '" cy="415" r="5" fill="' + lg[k][0] + '"/>' +
+        '<text x="' + (lx + 15) + '" y="419" font-size="11" fill="#5b6472">' + lg[k][1] + '</text>';
+    }
+    h += '</svg>';
+    return h;
+  }
+  function renderSupply() {
+    if (!SD.sectors || !SD.sectors.length) {
+      $("supply-body").innerHTML = '<div class="card">供需分析数据未加载（data/supply.js 缺失），请检查部署是否包含该数据文件。</div>';
+      return;
+    }
+    var rows = sdRows(), all = rows.slice(), q = sdQuadrantCount(all);
+    var secRank = SD.sectors.map(function (s) { return { s: s, sc: sdScore(s) }; }).sort(function (a, b) { return b.sc - a.sc; });
+    var best = secRank[0], worst = secRank[secRank.length - 1];
+    var h = '<div class="asof">供需分析 · 从需求端 / 供应端 / 竞争格局 / 利润挤压看股票池 · 分析锚 ' + esc(SD.asOf) +
+      '（财务数据 ' + esc(SD.financeAsOf) + '） <button class="btn btn-mini" onclick="window.refreshLive()">↻ 刷新行情</button>' +
+      ' <button class="btn btn-mini" onclick="showTab(\'ah\')">← 回 A股港股</button></div>';
+
+    // ① 一句话结论
+    h += '<div class="card verdict"><b>供需结论：不是「全面低估 / 全面过剩」，而是利润在供需链上重新分配。</b>' +
+      '<div class="small" style="margin-top:6px">最顺的主题是 <b>' + esc(best.s.name) + '</b>（综合 ' + num(best.sc, 2) +
+      '），最差是 <b>' + esc(worst.s.name) + '</b>（' + num(worst.sc, 2) + '）。' +
+      '按个股象限：<b>' + q.best.length + ' 只</b>在「需求旺 + 供给紧」最优区，<b>' + q.defense.length +
+      ' 只</b>在「需求弱但供给紧」的防御区；供给过剩侧共 <b>' + (q.squeeze.length + q.weak.length) +
+      ' 只</b>（右下挤压区 ' + q.squeeze.length + ' + 左下双弱区 ' + q.weak.length +
+      '），集中在新能源制造与平台补贴战——需求旺不等于利润能留下。</div>' +
+      '<ul class="small" style="margin:8px 0 0 18px;line-height:1.9">';
+    for (var i0 = 0; i0 < SD.highlights.length; i0++) h += '<li>' + SD.highlights[i0] + '</li>';
+    h += '</ul></div>';
+
+    // ② 供需四象限
+    h += '<div class="card"><h3>📊 供需四象限（33 只标的定位）</h3>' +
+      '<div class="muted small" style="margin-bottom:6px">横轴＝需求景气，纵轴＝供给定价权（越往上越不过剩）；点色＝供需综合分，点越大分越高。' +
+      '鼠标悬浮可看单只四维评分。右上最优、右下是「需求旺但被价格战吃掉」的挤压区。</div>' +
+      supplyQuadrantSVG(all) +
+      '<div class="note" style="margin-top:10px"><b>怎么读：</b>① 象限只回答「需求与供给结构」，不回答「便不便宜」——' +
+      '右上角的标的可能正处在周期顶部盈利（见下方「低 PE 陷阱」专题）；② 同一象限内用综合分排序，综合分 = ' +
+      esc(SD.scoreRule) + '；③ 评分是模型打分，行业判断是定性归纳，务必结合下方深度专题与跟踪指标。</div></div>';
+
+    // ③ 四维口径条
+    h += '<div class="card"><h3>四个维度与综合分口径</h3><div class="tbl-scroll"><table class="tbl"><thead><tr>' +
+      '<th>维度</th><th>方向</th><th>10 分</th><th>1 分</th></tr></thead><tbody>';
+    for (var i1 = 0; i1 < SD.dims.length; i1++) {
+      var dm = SD.dims[i1];
+      h += '<tr><td><b>' + esc(dm.name) + '</b>（' + esc(dm.key.toUpperCase()) + '）</td><td>' + esc(dm.good) + '分更好</td>' +
+        '<td>' + esc(dm.high) + '</td><td>' + esc(dm.low) + '</td></tr>';
+    }
+    h += '</tbody></table></div><div class="note" style="margin-top:10px"><b>综合分：</b>' + esc(SD.scoreRule) +
+      '<br><b>利润挤压的量化刻度：</b>' + esc(SD.marginFormula) +
+      '　&gt;0 表示单位收入的盈利能力在扩张（定价权强），&lt;0 表示每多卖一元留下的利润更少。' +
+      '下表按当前快照<b>实时重算</b>这一列，不写死数字；低基数、非经常损益与周期价格弹性会放大该比值，需结合毛利率 / ROE 一起读。</div></div>';
+
+    // ④ 供需链利润转移
+    h += '<div class="card"><h3>🔗 利润沿供需链的转移（同一个需求，不同环节结果相反）</h3>';
+    for (var i2 = 0; i2 < SD.chains.length; i2++) {
+      var ch = SD.chains[i2];
+      h += '<div class="card-inner"><b>' + esc(ch.name) + '</b>' +
+        '<div class="kvg k2" style="margin-top:6px">' +
+        '<div class="muted">上游 / 受益</div><div><b>' + esc(ch.upstream) + '</b>　' + esc(ch.upMetric) + '</div>' +
+        '<div class="muted">下游 / 承压</div><div><b>' + esc(ch.downstream) + '</b>　' + esc(ch.downMetric) + '</div></div>' +
+        '<div class="small" style="margin-top:6px">' + esc(ch.text) + '</div>' +
+        '<div class="muted small" style="margin-top:4px">口径提示：' + esc(ch.caveat) + '</div></div>';
+    }
+    h += '</div>';
+
+    // ⑤ 深度专题（问答式，用户点名的两条默认展开）
+    h += '<div class="card"><h3>🔍 深度专题（直接回答「需求旺不旺 / 供应过剩不 / 竞争多大 / 挤压多大」）</h3>';
+    for (var i3 = 0; i3 < SD.deep.length; i3++) {
+      var d = SD.deep[i3], open = (d.badge === "用户点名") ? " open" : "";
+      h += '<details' + open + ' style="border:1px solid #e5eaf2;border-radius:10px;padding:10px 14px;margin-bottom:10px;background:#fff">' +
+        '<summary style="cursor:pointer;font-size:14px"><b>' + esc(d.q) + '</b> <span class="tag-' +
+        (d.badge === "用户点名" ? "ok" : "flat") + '" style="font-size:11px;padding:2px 7px">' + esc(d.badge) + '</span></summary>' +
+        '<div style="margin-top:10px">';
+      // 关键数字
+      h += '<div class="grid5" style="gap:8px;margin-bottom:10px">';
+      for (var m3 = 0; m3 < d.metrics.length; m3++) {
+        var mt = d.metrics[m3];
+        h += '<div class="card-inner" style="margin-top:0;padding:8px 10px"><div class="muted small">' + esc(mt.k) + '</div>' +
+          '<div style="font-size:16px;font-weight:700">' + esc(mt.v) + '</div>' +
+          '<div class="muted small">' + esc(mt.note) + '</div></div>';
+      }
+      h += '</div>';
+      // 分步论证
+      for (var s3 = 0; s3 < d.steps.length; s3++) {
+        h += '<div style="margin:8px 0"><b>' + esc(d.steps[s3].label) + '</b><div class="small" style="margin-top:2px">' +
+          esc(d.steps[s3].text) + '</div></div>';
+      }
+      h += '<div class="verdict" style="margin-top:10px;padding:10px 12px;border-radius:8px"><b>答：</b>' + esc(d.answer) + '</div>' +
+        '<div class="small" style="margin-top:8px"><b>对估值 / 买点的含义：</b>' + esc(d.implication) + '</div>' +
+        '<div class="muted small" style="margin-top:6px"><b>跟踪指标：</b>' + esc(d.track.join(" · ")) + '</div>' +
+        '<div class="muted small" style="margin-top:4px">关联标的：' + esc(d.codes.map(function (c) {
+          var f = null; for (var z = 0; z < all.length; z++) if (all[z].code === c) f = all[z];
+          return f ? f.name : c;
+        }).join("、")) + '（点「全池对比表」的行可进标的调研）</div></div></details>';
+    }
+    h += '</div>';
+
+    // ⑥ 行业主题（14 个，用户点名相关与最优/最差默认展开）
+    h += '<div class="card"><h3>🏭 行业主题：需求端 / 供应端 / 竞争格局 / 利润挤压（14 个主题）</h3>' +
+      '<div class="muted small" style="margin-bottom:8px">按综合分排序。每张卡给出四段判断、结论与可复核的跟踪指标；点击展开。</div>';
+    for (var r6 = 0; r6 < secRank.length; r6++) {
+      var sr = secRank[r6], s6 = sr.s;
+      var openSec = (s6.id === "game" || s6.id === "battery" || s6.id === "resource" || s6.id === "solar") ? " open" : "";
+      h += '<details' + openSec + ' style="border:1px solid #e5eaf2;border-radius:10px;padding:10px 14px;margin-bottom:10px;background:#fff">' +
+        '<summary style="cursor:pointer;font-size:14px">' + esc(s6.icon) + ' <b>' + esc(s6.name) + '</b>' +
+        ' <span class="muted small">综合 <b style="color:' + sdColor(sr.sc) + '">' + num(sr.sc, 2) + '</b>' +
+        ' · 需求 ' + s6.d + ' / 供给 ' + s6.s + ' / 竞争 ' + s6.c + ' / 挤压 ' + s6.m + '</span>' +
+        ' <span class="muted small">（' + s6.codes.length + ' 只）</span></summary><div style="margin-top:10px">';
+      var blocks = [
+        ["需求端", s6.demand], ["供应端", s6.supply], ["竞争格局", s6.compete], ["利润挤压", s6.margin]
+      ];
+      for (var b6 = 0; b6 < blocks.length; b6++) {
+        var bk = blocks[b6][0], bo = blocks[b6][1];
+        h += '<div style="margin:8px 0"><b>' + bk + '：' + esc(bo.head) + '</b><ul class="small" style="margin:4px 0 0 18px;line-height:1.85">';
+        for (var p6 = 0; p6 < bo.points.length; p6++) h += '<li>' + esc(bo.points[p6]) + '</li>';
+        h += '</ul></div>';
+      }
+      h += '<div class="verdict" style="padding:9px 12px;border-radius:8px;margin-top:8px"><b>结论：</b>' + esc(s6.verdict) + '</div>' +
+        '<div class="muted small" style="margin-top:8px"><b>跟踪指标：</b>' + esc(s6.track.join(" · ")) + '</div></div></details>';
+    }
+    h += '</div>';
+
+    // ⑦ 全池对比表
+    var sorted = sdSorted(rows);
+    h += '<div class="card"><h3>📋 全池对比表（' + sorted.length + ' 只，点行名进「标的调研」）</h3>' +
+      '<div class="kvg k4" style="margin:4px 0 10px">' +
+      '<div class="muted">排序</div><div><select onchange="window._supplySetSort(this.value)" style="padding:5px 8px;border:1px solid #c7d2fe;border-radius:6px;font-family:inherit">' +
+      opt("score", "综合分 ↓", sdSortKey) + opt("d", "需求景气 ↓", sdSortKey) + opt("s", "供给定价权 ↓", sdSortKey) +
+      opt("m", "利润挤压轻 ↑", sdSortKey) + opt("margin", "隐含净利率变化 ↓", sdSortKey) + '</select></div>' +
+      '<div class="muted">范围</div><div><select onchange="window._supplySetPool(this.value)" style="padding:5px 8px;border:1px solid #c7d2fe;border-radius:6px;font-family:inherit">' +
+      opt("all", "全部 33 只", sdPoolKey) + opt("main", "仅主池 28 只", sdPoolKey) + opt("watch", "仅观察池 5 只", sdPoolKey) +
+      '</select></div></div>' +
+      '<div class="tbl-scroll"><table class="tbl"><thead><tr><th>标的</th><th>主题</th><th>池</th>' +
+      '<th>需求 D</th><th>供给 S</th><th>竞争 C</th><th>挤压 M</th><th>综合分</th>' +
+      '<th>隐含净利率变化</th><th>营收 / 净利增速</th><th>供需结论</th></tr></thead><tbody>';
+    for (var i7 = 0; i7 < sorted.length; i7++) {
+      var r7 = sorted[i7];
+      var link = (r7.pool === "main") ? ' class="rowlink" onclick="openDetail(\'' + r7.code + '\')"' : '';
+      h += '<tr' + link + '><td><b>' + esc(r7.name) + '</b><div class="muted small">' + esc(r7.code) + ' · ' + esc(r7.industry) +
+        (r7.pe != null ? ' · PE ' + num(r7.pe, 1) : '') + '</div></td>' +
+        '<td class="muted small">' + esc(r7.sectorName) + '</td>' +
+        '<td class="muted small">' + (r7.pool === "main" ? "主池" : "观察") + '</td>' +
+        '<td>' + r7.d + '</td><td>' + r7.s + '</td><td>' + r7.c + '</td><td>' + r7.m + '</td>' +
+        '<td><b style="color:' + sdColor(r7.score) + '">' + num(r7.score, 2) + '</b></td>' +
+        '<td class="' + cls(r7.margin) + '">' + (r7.margin == null ? "—" : (r7.margin > 0 ? "+" : "") + num(r7.margin, 1) + "%" + (Math.abs(r7.margin) > 100 ? "*" : "")) + '</td>' +
+        '<td class="small">' + (r7.revg == null ? "—" : (r7.revg > 0 ? "+" : "") + num(r7.revg, 1) + "%") + ' / ' +
+        (r7.npg == null ? "—" : (r7.npg > 0 ? "+" : "") + num(r7.npg, 1) + "%") + '</td>' +
+        '<td class="small"><b>' + esc(r7.tag) + '</b><div class="muted small">' + esc(r7.thesis.slice(0, 46)) + '…</div></td></tr>';
+    }
+    h += '</tbody></table></div>' +
+      '<div class="muted small" style="margin-top:8px">「隐含净利率变化」= (1+净利增速)/(1+营收增速)−1，按应用内 2026H1 快照实时计算；' +
+      '带 * 的极端值（如存储涨价周期）含低基数或非经常损益，需结合毛利率与文字判断，不可直接当利润率。' +
+      'D/S 越高越好，C/M 越低越好。观察池行不跳「标的调研」。</div></div>';
+
+    // ⑧ 跟踪清单
+    h += '<div class="card"><h3>🗓 跟踪清单（把定性判断变成可复核的高频指标）</h3><div class="grid3">';
+    for (var w8 = 0; w8 < SD.watchlist.length; w8++) {
+      var wl = SD.watchlist[w8];
+      h += '<div class="card-inner" style="margin-top:0"><b>' + esc(wl.freq) + '</b><ul class="small" style="margin:6px 0 0 16px;line-height:1.9">';
+      for (var t8 = 0; t8 < wl.items.length; t8++) h += '<li>' + esc(wl.items[t8]) + '</li>';
+      h += '</ul></div>';
+    }
+    h += '</div></div>';
+
+    // ⑨ 口径与免责
+    h += '<div class="card"><h3>口径与免责</h3><div class="note">' + esc(SD.disclaimer) + '</div>' +
+      '<div class="muted small" style="margin-top:8px">覆盖：' + esc(SD.scope) + '；数据文件 data/supply.js（静态分析快照，不随行情刷新）。' +
+      '「隐含净利率变化」一列随 data.js 财务快照实时重算；评分与文字判断为定性框架，季度复核即可，不需要每日更新。</div>' +
+      '<div class="muted small" style="margin:8px 0">' + window.DISCLAIMER + '</div></div>';
+    $("supply-body").innerHTML = h;
+  }
+  window.renderSupply = renderSupply;
 
   // ---------- 市场雷达（已并入「🧺 A股港股」页，作为首屏板块） ----------
   function radarHTML() {
@@ -4143,8 +4433,9 @@
     else if (curTab === "backtest") renderBacktest();
     else if (curTab === "report") buildReport();
     else if (curTab === "history") renderHistory();
-  else if (curTab === "detail") renderDetail();
-  else if (curTab === "broad") renderBroad();
+    else if (curTab === "detail") renderDetail();
+    else if (curTab === "broad") renderBroad();
+    else if (curTab === "supply") renderSupply();
 }
   function parseQuote(code) {
     var raw = window["v_" + code];
