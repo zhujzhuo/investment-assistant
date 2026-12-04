@@ -1,6 +1,8 @@
 # 个人投资助理 · 云端执行模板（GitHub Actions + GitHub Pages）
 #
-# 功能：每个交易日 18:00（北京时间）自动刷新行情 → 归档名单与当日快照 → 构建单文件版 → commit 数据更新 → 发布 GitHub Pages。
+# 功能：每个交易日 18:00（北京时间）自动刷新行情 → 重算宽基估值 / 供需分析快照 → 归档名单与当日快照 → 构建单文件版 → commit 数据更新 → 发布 GitHub Pages。
+# 供需页（fetch-supply.js）量化层每日随 data.js 重算（排名 / 精简总结 / PE / 隐含净利率 / 较上期变化），
+# 定性论述存于 supply-src.json，按 reviewDue 季度复核，不是一次生成就定稿。
 # 云端环境没有 westock CLI：refresh-data.js 会经 provider.js 自动使用腾讯公开行情接口（qt.gtimg.cn），
 # 前瞻 PE / 港股 PB·股息 / 美债十年期 / 披露日这几项云端数据源拿不到，一律保留旧值（慢变数据，冻结旧值安全）。
 #
@@ -60,6 +62,12 @@ jobs:
         run: node refresh-data.js
         env:
           IA_PROVIDER: qt          # 显式指定 qt 数据源（云端无 westock CLI）
+
+      - name: 重算供需分析快照（data/supply.js）
+        # 必须在 refresh-data.js 之后：依赖刷新后的 data.js（PE / 涨跌 / 财务增速）。
+        # 纯本地文件计算、无网络依赖，云端可跑；读 supply-src.json 定性知识源 + 上次产物做上期基线，
+        # 重算排名 / 精简总结 / 较上期变化 / 复核到期日，并按 metricIndex 回填旧数字。
+        run: node fetch-supply.js
 
       - name: 归档名单基线 + 当日数据快照
         run: |

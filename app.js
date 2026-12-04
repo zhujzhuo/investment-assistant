@@ -683,10 +683,20 @@
     var rows = sdRows();
     return {
       asOf: SD.asOf, financeAsOf: SD.financeAsOf, scoreRule: SD.scoreRule, marginFormula: SD.marginFormula,
+      generatedAt: SD.generatedAt || null, reviewedAt: SD.reviewedAt || null,
+      reviewDue: SD.reviewDue || null, reviewLeft: (typeof SD.reviewLeft === "number" ? SD.reviewLeft : null),
+      refreshRule: SD.refreshRule || "",
       sectorCount: SD.sectors.length, stockCount: rows.length, deepCount: SD.deep.length,
+      quantCount: SD.quant ? SD.quant.length : 0,
       sort: sdSortKey, pool: sdPoolKey, quadrant: sdQuadrantCount(rows),
       visible: sdSorted(rows).map(function (r) { return r.code; }),
       sectors: SD.sectors.map(function (s) { return { id: s.id, name: s.name, codes: s.codes.slice(), score: sdScore(s) }; }),
+      summary: SD.summary ? {
+        asOf: SD.summary.asOf, prevAsOf: SD.summary.prevAsOf, topCount: SD.summary.top.length,
+        cautionCount: SD.summary.caution.length, refreshedTokens: SD.summary.refreshedTokens,
+        headline: SD.summary.headline, top: SD.summary.top.map(function (r) { return r.code; }),
+        quad: SD.summary.quad, medPe: SD.summary.medPe, changes: SD.summary.changes.slice()
+      } : null,
       rows: rows.map(function (r) { return { code: r.code, name: r.name, pool: r.pool, sector: r.sector, d: r.d, s: r.s, c: r.c, m: r.m, score: r.score, margin: r.margin, revg: r.revg, npg: r.npg }; })
     };
   };
@@ -739,6 +749,96 @@
     h += '</svg>';
     return h;
   }
+  // 置顶「精简总结 + 推荐排序」：优先用 fetch-supply.js 每日生成的 SD.summary；
+  // 旧快照（无 summary）时从当前 rows 现算一份，保证页面不空、不崩。
+  function supplyTs(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    function p(n) { return String(n).padStart(2, "0"); }
+    return p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function supplySecName(id) {
+    for (var i = 0; i < SD.sectors.length; i++) if (SD.sectors[i].id === id) return SD.sectors[i].name;
+    return "—";
+  }
+  function supplyTopCard(rows) {
+    var sm = SD.summary || null;
+    var ranked = rows.slice().sort(function (a, b) { return b.score - a.score || String(a.code).localeCompare(String(b.code)); });
+    ranked.forEach(function (r, i) { r._rank = i + 1; });
+    var q = sdQuadrantCount(rows);
+    var secRank = SD.sectors.map(function (s) { return { name: s.name, sc: sdScore(s) }; }).sort(function (a, b) { return b.sc - a.sc; });
+    var pes = rows.map(function (r) { return r.pe; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; });
+    var medPe = pes.length ? pes[Math.floor(pes.length / 2)] : null;
+    var head = sm ? sm.headline :
+      ('<b>' + rows.length + ' 只</b>标的中 <b>' + q.best.length + ' 只</b>在「需求旺 + 供给紧」最优区；最顺主题 <b>' +
+        esc(secRank[0].name) + '</b>（' + num(secRank[0].sc, 2) + '），全池中位 PE ' + (medPe == null ? "—" : num(medPe, 1) + "×") + '。');
+    // 榜单里的 PE / 隐含净利率用当前 rows 实时覆盖（点「↻ 刷新行情」后与全池表保持一致）；
+    // 排名与「较上期变化」仍是每日生成快照的口径。
+    var byCode = {};
+    rows.forEach(function (r) { byCode[r.code] = r; });
+    function liveCopy(t) {
+      var o = {}; for (var k in t) o[k] = t[k];
+      var live = byCode[t.code];
+      if (live) { o.pe = live.pe; o.margin = live.margin; o.ytd = live.ytd; }
+      return o;
+    }
+    var top = (sm ? sm.top : ranked.slice(0, 8).map(function (r) {
+      return { code: r.code, name: r.name, sector: r.sector, rank: r._rank, score: r.score, tag: r.tag,
+        pe: r.pe, margin: r.margin, deltaRank: null, deltaPe: null };
+    })).map(liveCopy);
+    var caution = (sm ? sm.caution : ranked.slice(-3).reverse().map(function (r) {
+      return { code: r.code, name: r.name, rank: r._rank, score: r.score, margin: r.margin,
+        reason: r.margin != null && r.margin < -15 ? "隐含净利率 " + num(r.margin, 1) + "%，利润被挤压" : "四维综合分偏低，需求与供给同时承压" };
+    })).map(liveCopy);
+    var left = typeof SD.reviewLeft === "number" ? SD.reviewLeft : null;
+    var meta = '分析锚 <b>' + esc(SD.asOf || "—") + '</b> ｜ 量化重算 <b>' + esc(supplyTs(SD.generatedAt)) + '</b>' +
+      ' ｜ 财报 ' + esc(SD.financeAsOf || "—") + ' ｜ 定性复核 ' + esc(SD.reviewedAt || "—") +
+      (left == null ? '' : '（' + (left > 0 ? '剩 ' + left + ' 天' : '<b style="color:#d92c2c">已到复核期，建议重新审校定性结论</b>') + '，到期 ' + esc(SD.reviewDue || "—") + '）');
+    var h = '<div class="card" style="border-left:4px solid #1d4ed8">' +
+      '<h3 style="margin-top:0">📌 一分钟结论 · 推荐排序</h3>' +
+      '<div class="small" style="line-height:1.85">' + head + '</div>' +
+      '<div class="muted small" style="margin:8px 0 10px">' + meta + '</div>' +
+      '<div style="font-weight:600;margin:10px 0 4px">🏆 供需综合分 Top ' + top.length +
+      '<span class="muted small" style="font-weight:400">（口径：' + esc(SD.scoreRule || "") + '；每日随快照重算，评分季度复核）</span></div>';
+    for (var i = 0; i < top.length; i++) {
+      var t = top[i];
+      var dRank = t.deltaRank ? '<span style="color:' + (t.deltaRank > 0 ? "#1d4ed8" : "#b45309") + '">排名 ' +
+        (t.deltaRank > 0 ? "↑" : "↓") + Math.abs(t.deltaRank) + '</span>' : '';
+      var dPe = (t.deltaPe != null && Math.abs(t.deltaPe) >= 0.5) ? '<span class="muted small">PE 较上期 ' +
+        (t.deltaPe > 0 ? "+" : "−") + num(Math.abs(t.deltaPe), 1) + '×</span>' : '';
+      h += '<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:6px 9px;border-bottom:1px solid #eef1f6;' +
+        (i % 2 ? 'background:#fafbfe' : '') + '">' +
+        '<span style="min-width:28px;font-weight:700;color:#1d4ed8">#' + t.rank + '</span>' +
+        '<b style="min-width:84px">' + esc(t.name) + '</b>' +
+        '<span class="muted small" style="min-width:104px">' + esc(supplySecName(t.sector)) + '</span>' +
+        '<span>综合 <b>' + num(t.score, 2) + '</b></span>' +
+        '<span class="muted small">PE ' + (t.pe == null ? "—" : num(t.pe, 1) + '×') + '</span>' +
+        '<span class="muted small">隐含净利率 ' + (t.margin == null ? "—" : (t.margin > 0 ? "+" : "") + num(t.margin, 1) + '%') + '</span>' +
+        dRank + dPe +
+        '<span class="muted small" style="flex-basis:100%;padding-left:38px">' + esc(t.tag || "") + '</span></div>';
+    }
+    h += '<div style="font-weight:600;margin:12px 0 4px">⚠️ 需警惕 ' + caution.length + ' 只</div>';
+    for (var c = 0; c < caution.length; c++) {
+      var w = caution[c];
+      h += '<div class="small" style="padding:5px 9px;border-bottom:1px solid #f2f3f6">#' + w.rank + ' <b>' + esc(w.name) +
+        '</b>　综合 ' + num(w.score, 2) + '　<span class="muted">' + esc(w.reason || "") + '</span></div>';
+    }
+    var named = ["hk00700", "sz300750"].map(function (code) {
+      var r = null;
+      for (var k = 0; k < ranked.length; k++) if (ranked[k].code === code) { r = ranked[k]; break; }
+      return r ? esc(r.name) + ' <b>#' + r._rank + '</b>（' + num(r.score, 2) + '）' : null;
+    }).filter(Boolean).join('、');
+    h += '<div class="note" style="margin-top:10px"><b>较上期：</b>' +
+      (sm && sm.changes && sm.changes.length ? esc(sm.changes.slice(0, 6).join('；')) :
+        (sm && sm.prevAsOf ? '上期 ' + esc(sm.prevAsOf) + '：排名与主要数字无跨档变化' :
+          '上期基线待建立 —— 下一个交易日刷新后自动显示排名 / PE / 隐含净利率的较上期变化')) +
+      '<br><b>点名标的当前位置：</b>' + (named || "—") +
+      '（宁德排名靠后是竞争强度与利润挤压拖累，不是需求不足，详见下方专题）' +
+      '<br><span class="muted">排序基于供需四维综合分（季度复核的定性评分），榜单里的 PE / 涨跌 / 隐含净利率由 fetch-supply.js 每日随 data.js 重算；' +
+      '本页不是实时行业统计，不构成投资建议。</span></div></div>';
+    return h;
+  }
   function renderSupply() {
     if (!SD.sectors || !SD.sectors.length) {
       $("supply-body").innerHTML = '<div class="card">供需分析数据未加载（data/supply.js 缺失），请检查部署是否包含该数据文件。</div>';
@@ -748,8 +848,11 @@
     var secRank = SD.sectors.map(function (s) { return { s: s, sc: sdScore(s) }; }).sort(function (a, b) { return b.sc - a.sc; });
     var best = secRank[0], worst = secRank[secRank.length - 1];
     var h = '<div class="asof">供需分析 · 从需求端 / 供应端 / 竞争格局 / 利润挤压看股票池 · 分析锚 ' + esc(SD.asOf) +
-      '（财务数据 ' + esc(SD.financeAsOf) + '） <button class="btn btn-mini" onclick="window.refreshLive()">↻ 刷新行情</button>' +
+      '（财务数据 ' + esc(SD.financeAsOf) + '）· <b>量化层每日重算</b> <button class="btn btn-mini" onclick="window.refreshLive()">↻ 刷新行情</button>' +
       ' <button class="btn btn-mini" onclick="showTab(\'ah\')">← 回 A股港股</button></div>';
+
+    // ⓪ 置顶：精简总结 + 推荐排序（每日随快照刷新，不再是一次生成就定稿）
+    h += supplyTopCard(rows);
 
     // ① 一句话结论
     h += '<div class="card verdict"><b>供需结论：不是「全面低估 / 全面过剩」，而是利润在供需链上重新分配。</b>' +
@@ -898,9 +1001,16 @@
     h += '</div></div>';
 
     // ⑨ 口径与免责
+    var reviewTxt = (typeof SD.reviewLeft === "number" && SD.reviewLeft <= 0)
+      ? '<b style="color:#d92c2c">定性结论已到复核期（' + esc(SD.reviewDue || "") + '），建议重新审校 supply-src.json</b>'
+      : ('定性框架上次复核 ' + esc(SD.reviewedAt || "—") + '，下次 ' + esc(SD.reviewDue || "—") +
+        (typeof SD.reviewLeft === "number" ? '（剩 ' + SD.reviewLeft + ' 天）' : ''));
     h += '<div class="card"><h3>口径与免责</h3><div class="note">' + esc(SD.disclaimer) + '</div>' +
-      '<div class="muted small" style="margin-top:8px">覆盖：' + esc(SD.scope) + '；数据文件 data/supply.js（静态分析快照，不随行情刷新）。' +
-      '「隐含净利率变化」一列随 data.js 财务快照实时重算；评分与文字判断为定性框架，季度复核即可，不需要每日更新。</div>' +
+      '<div class="muted small" style="margin-top:8px">覆盖：' + esc(SD.scope) +
+      '；数据文件 <b>data/supply.js 由 fetch-supply.js 每日随快照重算</b>（生成物，勿手改），定性知识源 <b>supply-src.json</b> 季度复核。' +
+      '「隐含净利率变化」「PE / 年内涨跌」「推荐排名与精简总结」随 data.js 实时 / 每日重算，并显示较上期变化；' +
+      '行业供需论述与四维基线评分属' + reviewTxt + '。本页不是实时行业统计。</div>' +
+      '<div class="note" style="margin-top:8px">' + esc(SD.refreshRule || "") + '</div>' +
       '<div class="muted small" style="margin:8px 0">' + window.DISCLAIMER + '</div></div>';
     $("supply-body").innerHTML = h;
   }

@@ -169,5 +169,108 @@ assert("app.js 顶层用 window.SUPPLY || 空壳兜底，缺失不报错", /var 
 assert("renderSupply 有空数据提示分支", /供需分析数据未加载/.test(APP));
 window.SUPPLY = bak;
 
+console.log("== 9. 定期刷新：知识源 / 生成脚本 / 日链 / 置顶总结 ==");
+const SFILE = path.join(DIR, "supply-src.json");
+const FETCH = path.join(DIR, "fetch-supply.js");
+const FETCH_SRC = fs.existsSync(FETCH) ? fs.readFileSync(FETCH, "utf8") : "";
+const YML = fs.readFileSync(path.join(DIR, ".github", "workflows", "refresh.yml"), "utf8");
+let SSRC = null;
+try { SSRC = JSON.parse(fs.readFileSync(SFILE, "utf8")); } catch (e) {}
+
+assert("定性知识源 supply-src.json 存在且结构完整", !!SSRC &&
+  SSRC.sectors.length === 14 && Object.keys(SSRC.stocks).length === 33 &&
+  SSRC.deep.length === 6 && SSRC.chains.length === 3 && SSRC.watchlist.length === 3 &&
+  /^\d{4}-\d{2}-\d{2}$/.test(SSRC.reviewedAt || "") && SSRC.reviewCycleDays === 90 && /2026H1/.test(SSRC.financeAsOf || ""));
+assert("知识源与产物分离（不含 asOf/summary/prev/quant 等生成字段）", !!SSRC &&
+  !("asOf" in SSRC) && !("summary" in SSRC) && !("prev" in SSRC) && !("quant" in SSRC));
+const mi = SSRC ? SSRC.metricIndex : {};
+const dynTok = Object.entries(mi).filter(([k, v]) => v && !v.static);
+const staTok = Object.entries(mi).filter(([k, v]) => v && v.static);
+assert("metricIndex 含可回填与静态 token（数字回填不是全文盲替）", dynTok.length >= 50 && staTok.length >= 5,
+  "dyn=" + dynTok.length + " static=" + staTok.length);
+assert("多语义数字 +15.8% 标静态（防串味）", !!(mi["+15.8%"] && mi["+15.8%"].static));
+assert("peIndex 覆盖 ≥16 只且「前瞻 PE」用 peF", !!SSRC &&
+  Object.keys(SSRC.peIndex).length >= 16 &&
+  (SSRC.peIndex["sz000568"] || []).some(it => it.field === "peF"));
+assert("fetch-supply.js 存在且语法可编译", !!FETCH_SRC && (() => {
+  try { new Function(FETCH_SRC); return true; } catch (e) { return false; }
+})());
+assert("生成脚本读 src + data.js、写出 data/supply.js", /supply-src\.json/.test(FETCH_SRC) &&
+  /data\.js/.test(FETCH_SRC) && /writeFileSync\(OUT/.test(FETCH_SRC));
+assert("同日重跑不覆盖 prev、跨日才建上期基线", /old\.asOf !== asOf/.test(FETCH_SRC) &&
+  /prev = old\.prev/.test(FETCH_SRC) && /partial: !oq/.test(FETCH_SRC));
+assert("数字回填带缺字段沿用与异常跳变保护", /typeof v !== "number" \|\| !isFinite\(v\)\) continue/.test(FETCH_SRC) &&
+  /Math\.abs\(v - oldV\) > 150/.test(FETCH_SRC));
+assert("生成脚本无网络依赖（GitHub Actions 云端可跑）", !/require\("https?"\)|fetch\(|axios|https?\.request/.test(FETCH_SRC));
+assert("refresh.yml 接入 node fetch-supply.js 且在行情刷新之后", /node fetch-supply\.js/.test(YML) &&
+  YML.indexOf("node fetch-supply.js") > YML.indexOf("node refresh-data.js"));
+assert("refresh.yml 注明两层刷新口径", /量化层每日/.test(YML) && /supply-src\.json/.test(YML));
+
+assert("data/supply.js 标注为自动生成、勿手改", /自动生成，勿手改/.test(SRC) && /fetch-supply\.js/.test(SRC));
+assert("产物带 generatedAt / refreshRule / 复核到期字段", /^\d{4}-\d{2}-\d{2}T/.test(SD.generatedAt || "") &&
+  /每日/.test(SD.refreshRule || "") && /^\d{4}-\d{2}-\d{2}$/.test(SD.reviewDue || "") &&
+  typeof SD.reviewLeft === "number" && SD.reviewCycleDays === 90);
+assert("复核到期日 = 上次复核 + 90 天", (() => {
+  const d = new Date(SD.reviewedAt + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + SD.reviewCycleDays);
+  return d.toISOString().slice(0, 10) === SD.reviewDue;
+})());
+assert("quant 33 条且 rank 1..33 连续、综合分口径一致", Array.isArray(SD.quant) && SD.quant.length === 33 &&
+  SD.quant.every((r, i) => r.rank === i + 1 &&
+    Math.abs(r.score - (SD.stocks[r.code].d + SD.stocks[r.code].s + (10 - SD.stocks[r.code].c) + (10 - SD.stocks[r.code].m)) / 4) < 1e-9));
+assert("summary 含 Top8 / 警惕3 / 动态 headline / 四象限 / 中位 PE", !!SD.summary &&
+  SD.summary.top.length === 8 && SD.summary.caution.length === 3 &&
+  /最优区/.test(SD.summary.headline) && /PE/.test(SD.summary.headline) &&
+  SD.summary.quad.best + SD.summary.quad.squeeze + SD.summary.quad.defense + SD.summary.quad.weak === 33 &&
+  typeof SD.summary.medPe === "number" && typeof SD.summary.refreshedTokens === "number" &&
+  Array.isArray(SD.summary.changes));
+assert("summary.top 的 code / rank 与 quant 一致", !!SD.summary && SD.summary.top.every(t =>
+  !!SD.stocks[t.code] && SD.quant.find(q => q.code === t.code).rank === t.rank));
+assert("prev 为 null 或带上期锚（同日不伪造）", SD.prev === null || (SD.prev && /^\d{4}-\d{2}-\d{2}$/.test(SD.prev.asOf)));
+
+window.showTab("supply");
+const html2 = store["supply-body"].innerHTML;
+const txt2 = html2.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+assert("置顶卡片在结论卡之前", txt2.indexOf("一分钟结论 · 推荐排序") >= 0 &&
+  txt2.indexOf("一分钟结论 · 推荐排序") < txt2.indexOf("供需结论"));
+assert("置顶卡片含 Top8 / 警惕榜 / 较上期 / 点名标的位置 / 量化重算时间 / 复核到期日",
+  /供需综合分 Top 8/.test(txt2) && /需警惕 3 只/.test(txt2) && /较上期/.test(txt2) &&
+  /点名标的当前位置/.test(txt2) && /量化重算/.test(txt2) && txt2.indexOf(SD.reviewDue) >= 0);
+assert("榜单 Top1 与 quant 排名一致", txt2.indexOf("#1 " + SD.quant[0].name) >= 0);
+assert("尾部不再声称「静态快照 / 不需要每日更新」", !/静态分析快照，不随行情刷新/.test(txt2) && !/不需要每日更新/.test(txt2));
+assert("尾部改为「每日重算 + 季度复核 + 不是实时行业统计」", /每日随快照重算/.test(txt2) &&
+  /supply-src\.json/.test(txt2) && /不是实时行业统计/.test(txt2) && /定性框架/.test(txt2));
+const X2 = window._supplyExpose();
+assert("_supplyExpose 扩展定期刷新字段", !!X2.summary && X2.quantCount === 33 &&
+  /^\d{4}-\d{2}-\d{2}T/.test(X2.generatedAt || "") && X2.reviewDue === SD.reviewDue &&
+  X2.reviewLeft === SD.reviewLeft && /每日/.test(X2.refreshRule || ""));
+assert("SW 版本 >= 51（新外壳需让手机端取新）", (() => { const m = SW.match(/ia-cache-v(\d+)/); return m && +m[1] >= 51; })());
+
+// 真实跑一次「跨日刷新」：把旧产物锚改成昨天，在临时目录执行生成脚本，验证 prev 与较上期对照自动生成
+let cross = { ok: false, msg: "" };
+try {
+  const os = require("os"), cp = require("child_process");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ia-supply-"));
+  fs.mkdirSync(path.join(tmp, "data"));
+  fs.copyFileSync(FETCH, path.join(tmp, "fetch-supply.js"));
+  fs.copyFileSync(SFILE, path.join(tmp, "supply-src.json"));
+  fs.copyFileSync(path.join(DIR, "data.js"), path.join(tmp, "data.js"));
+  const y = new Date(Date.now() - 86400000), p2 = n => String(n).padStart(2, "0");
+  const yStr = y.getFullYear() + "-" + p2(y.getMonth() + 1) + "-" + p2(y.getDate());
+  const oldSrc = fs.readFileSync(path.join(DIR, "data", "supply.js"), "utf8")
+    .replace(/"asOf": "[^"]+"/, '"asOf": "' + yStr + '"');
+  fs.writeFileSync(path.join(tmp, "data", "supply.js"), oldSrc, "utf8");
+  cp.execFileSync(process.execPath, [path.join(tmp, "fetch-supply.js")], { cwd: tmp, encoding: "utf8" });
+  const g3 = { window: {} };
+  new Function("window", fs.readFileSync(path.join(tmp, "data", "supply.js"), "utf8"))(g3.window);
+  const P = g3.window.SUPPLY;
+  cross.ok = !!P.prev && P.prev.asOf === yStr && P.prev.quant && P.prev.quant.length === 33 &&
+    P.summary.prevAsOf === yStr && P.summary.top.length === 8 && Array.isArray(P.summary.changes) &&
+    P.summary.top.every(t => t.deltaPe === 0 || t.deltaPe != null);
+  cross.msg = "prev=" + (P.prev && P.prev.asOf) + " quant=" + (P.prev && P.prev.quant && P.prev.quant.length) +
+    " prevAsOf=" + P.summary.prevAsOf;
+  fs.rmSync(tmp, { recursive: true, force: true });
+} catch (e) { cross.msg = e.message; }
+assert("跨日刷新真实模拟：自动生成 prev 上期基线与较上期对照", cross.ok, cross.msg);
+
 console.log("\n结果：" + (pass + fail) + " 项 · " + pass + " 通过 / " + fail + " 失败");
 process.exit(fail ? 1 : 0);
