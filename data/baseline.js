@@ -1,37 +1,37 @@
 // 名单归档基线 + 与上期变动（gen-baseline.js 自动生成，每日 18:00 覆盖；请勿手改）
 window.IA_BASELINE = {
  "version": 1,
- "asOf": "2026-12-04",
- "prevAsOf": "2026-12-03",
+ "asOf": "2026-12-07",
+ "prevAsOf": "2026-12-04",
  "lists": {
   "picks": {
    "steady": [
     {
      "code": "sz000651",
      "name": "格力电器",
-     "reason": "股息率 7.4%，PE 9.2 倍，PB 1.51"
+     "reason": "股息率 7.3%，PE 9.3 倍，PB 1.53"
     },
     {
      "code": "sz000568",
      "name": "泸州老窖",
-     "reason": "股息率 6.8%，PE 21.8 倍，PB 2.65"
+     "reason": "股息率 6.6%，PE 22.6 倍，PB 2.76"
     },
     {
-     "code": "sz000858",
-     "name": "五粮液",
-     "reason": "股息率 6.9%，PE 23.7 倍，PB 2.44"
+     "code": "hk00941",
+     "name": "中国移动",
+     "reason": "股息率 6.9%，PE 11.3 倍，PB 1.02"
     }
    ],
    "growth": [
     {
      "code": "hk00700",
      "name": "腾讯控股",
-     "reason": "2026H1 净利 +15.8% · ROE(TTM) 10.2% · PE 11.1 倍"
+     "reason": "2026H1 净利 +15.8% · ROE(TTM) 10.2% · PE 11.2 倍"
     },
     {
      "code": "sz300750",
      "name": "宁德时代",
-     "reason": "2026H1 净利 +42.0% · ROE(TTM) 22.4% · PE 10.8 倍"
+     "reason": "2026H1 净利 +42.0% · ROE(TTM) 22.4% · PE 10.9 倍"
     },
     {
      "code": "sh603259",
@@ -81,13 +81,13 @@ window.IA_BASELINE = {
     {
      "code": "hk00700",
      "name": "腾讯控股",
-     "dist": -16.8,
+     "dist": -15.6,
      "score": 8.4
     },
     {
      "code": "hk00941",
      "name": "中国移动",
-     "dist": 23.3,
+     "dist": 24.2,
      "score": 7.2
     },
     {
@@ -105,7 +105,7 @@ window.IA_BASELINE = {
     {
      "code": "hk00388",
      "name": "香港交易所",
-     "dist": 27.7,
+     "dist": 28,
      "score": 8.2
     }
    ],
@@ -113,12 +113,7 @@ window.IA_BASELINE = {
     {
      "code": "hk09988",
      "name": "阿里巴巴",
-     "dist": -20.5
-    },
-    {
-     "code": "hk06181",
-     "name": "老铺黄金",
-     "dist": -7.2
+     "dist": -19.7
     },
     {
      "code": "sz300274",
@@ -126,9 +121,14 @@ window.IA_BASELINE = {
      "dist": -5.1
     },
     {
+     "code": "hk06181",
+     "name": "老铺黄金",
+     "dist": -2.9
+    },
+    {
      "code": "hk09992",
      "name": "泡泡玛特",
-     "dist": -1.9
+     "dist": -0.6
     }
    ]
   },
@@ -445,7 +445,24 @@ window.IA_BASELINE = {
   }
  },
  "changes": {
-  "picks": [],
+  "picks": [
+   {
+    "dir": "in",
+    "scope": "picks",
+    "cat": "steady",
+    "tag": "稳增长",
+    "name": "中国移动",
+    "reason": "股息率 6.9%，PE 11.3 倍，PB 1.02"
+   },
+   {
+    "dir": "out",
+    "scope": "picks",
+    "cat": "steady",
+    "tag": "稳增长",
+    "name": "五粮液",
+    "reason": "距老唐买点 +80%，超出 30% 观察窗，优先级下降"
+   }
+  ],
   "formal": [],
   "us": [],
   "pool": []
