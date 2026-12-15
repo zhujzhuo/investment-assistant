@@ -1,8 +1,8 @@
 // 宽基指数估值与定投档位（自动生成，勿手改）
 // 生成脚本：fetch-index.js ｜ 数据源：中证指数官网 + data/asset.js 国债锚
 window.BROAD = {
- "generatedAt": "2026-12-11",
- "asOf": "2026-12-11",
+ "generatedAt": "2026-12-14",
+ "asOf": "2026-12-14",
  "source": "中证指数官网 index-perf（每日收盘 + 滚动市盈率 peg）｜国债锚 data/asset.js bond10y",
  "bond10y": 1.75,
  "minSampleDays": 750,
@@ -468,18 +468,18 @@ window.BROAD = {
    "etf": "sh510300",
    "etfName": "沪深300ETF",
    "cat": "大盘蓝筹",
-   "asOf": "2026-12-11",
-   "close": 3989.75,
-   "chg": -0.68,
-   "pe": 13.02,
-   "pePct10y": 48.5,
-   "pePct5y": 66.1,
-   "pePct3y": 54.1,
-   "pePct1y": 7,
+   "asOf": "2026-12-14",
+   "close": 3998.25,
+   "chg": 0.21,
+   "pe": 13.19,
+   "pePct10y": 52.7,
+   "pePct5y": 71,
+   "pePct3y": 60.5,
+   "pePct1y": 18.2,
    "peStats": {
     "min": 10.1,
     "p25": 12.18,
-    "med": 13.08,
+    "med": 13.09,
     "p75": 14.34,
     "max": 19.09
    },
@@ -1010,14 +1010,14 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     13.02
+     13.19
     ]
    ],
-   "erp": 5.93,
-   "pos52": 8,
-   "chg1y": -12.4,
-   "chg60d": -12.3,
-   "sampleDays": 2659,
+   "erp": 5.83,
+   "pos52": 9,
+   "chg1y": -12.2,
+   "chg60d": -11.4,
+   "sampleDays": 2660,
    "sampleFrom": "20160101",
    "sampleShort": false,
    "tierIdx": 2
@@ -1029,19 +1029,19 @@ window.BROAD = {
    "etf": "sh510500",
    "etfName": "中证500ETF",
    "cat": "中盘",
-   "asOf": "2026-12-11",
-   "close": 6486.88,
-   "chg": -1.14,
-   "pe": 21.77,
-   "pePct10y": 52.2,
-   "pePct5y": 66.4,
-   "pePct3y": 44.1,
-   "pePct1y": 7.4,
+   "asOf": "2026-12-14",
+   "close": 6522.5,
+   "chg": 0.55,
+   "pe": 21.39,
+   "pePct10y": 50.4,
+   "pePct5y": 63.9,
+   "pePct3y": 39.8,
+   "pePct1y": 5.4,
    "peStats": {
     "min": 13.3,
     "p25": 18.31,
     "med": 21.35,
-    "p75": 27.36,
+    "p75": 27.28,
     "max": 41.4
    },
    "peHist": [
@@ -1571,14 +1571,14 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     21.77
+     21.39
     ]
    ],
-   "erp": 2.84,
-   "pos52": 20,
-   "chg1y": -8.4,
-   "chg60d": -15.9,
-   "sampleDays": 2660,
+   "erp": 2.93,
+   "pos52": 21,
+   "chg1y": -8.3,
+   "chg60d": -14,
+   "sampleDays": 2661,
    "sampleFrom": "20160101",
    "sampleShort": false,
    "tierIdx": 2
@@ -1590,19 +1590,19 @@ window.BROAD = {
    "etf": "sh515800",
    "etfName": "中证800ETF",
    "cat": "大中盘",
-   "asOf": "2026-12-11",
-   "close": 4414.27,
-   "chg": -0.8,
-   "pe": 14.24,
-   "pePct10y": 47.5,
-   "pePct5y": 67.2,
-   "pePct3y": 52.7,
-   "pePct1y": 8.2,
+   "asOf": "2026-12-14",
+   "close": 4427.44,
+   "chg": 0.3,
+   "pe": 14.32,
+   "pePct10y": 50.1,
+   "pePct5y": 69.3,
+   "pePct3y": 55.9,
+   "pePct1y": 11.6,
    "peStats": {
     "min": 10.79,
     "p25": 13.26,
     "med": 14.32,
-    "p75": 16.11,
+    "p75": 16.1,
     "max": 19.86
    },
    "peHist": [
@@ -2132,14 +2132,14 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     14.24
+     14.32
     ]
    ],
-   "erp": 5.27,
-   "pos52": 12,
-   "chg1y": -11.3,
-   "chg60d": -13.3,
-   "sampleDays": 2660,
+   "erp": 5.23,
+   "pos52": 13,
+   "chg1y": -11.1,
+   "chg60d": -12.1,
+   "sampleDays": 2661,
    "sampleFrom": "20160101",
    "sampleShort": false,
    "tierIdx": 2
@@ -2151,18 +2151,18 @@ window.BROAD = {
    "etf": "sh512100",
    "etfName": "中证1000ETF",
    "cat": "小盘",
-   "asOf": "2026-12-11",
-   "close": 6135.91,
-   "chg": -0.84,
-   "pe": 24.8,
-   "pePct10y": 37.1,
-   "pePct5y": 54.1,
-   "pePct3y": 32.1,
-   "pePct1y": 5.8,
+   "asOf": "2026-12-14",
+   "close": 6173.74,
+   "chg": 0.62,
+   "pe": 24.88,
+   "pePct10y": 37.8,
+   "pePct5y": 54.9,
+   "pePct3y": 32.6,
+   "pePct1y": 6.6,
    "peStats": {
     "min": 15.72,
     "p25": 23.18,
-    "med": 26.94,
+    "med": 26.93,
     "p75": 33.5,
     "max": 68.34
    },
@@ -2693,14 +2693,14 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     24.8
+     24.88
     ]
    ],
-   "erp": 2.28,
-   "pos52": 18,
-   "chg1y": -16.1,
-   "chg60d": -19.1,
-   "sampleDays": 2660,
+   "erp": 2.27,
+   "pos52": 19,
+   "chg1y": -15.5,
+   "chg60d": -16.9,
+   "sampleDays": 2661,
    "sampleFrom": "20160101",
    "sampleShort": false,
    "tierIdx": 1
@@ -2712,14 +2712,14 @@ window.BROAD = {
    "etf": "sh510050",
    "etfName": "上证50ETF",
    "cat": "超大盘价值",
-   "asOf": "2026-12-11",
-   "close": 2799.54,
-   "chg": -0.83,
-   "pe": 11.88,
-   "pePct10y": 86,
-   "pePct5y": 91.8,
-   "pePct3y": 87.2,
-   "pePct1y": 78.6,
+   "asOf": "2026-12-14",
+   "close": 2795.67,
+   "chg": -0.14,
+   "pe": 11.97,
+   "pePct10y": 88.5,
+   "pePct5y": 94.6,
+   "pePct3y": 91.2,
+   "pePct1y": 89.7,
    "peStats": {
     "min": 8.43,
     "p25": 9.95,
@@ -3254,14 +3254,14 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     11.88
+     11.97
     ]
    ],
-   "erp": 6.67,
-   "pos52": 17,
-   "chg1y": -6,
-   "chg60d": -3.6,
-   "sampleDays": 2660,
+   "erp": 6.6,
+   "pos52": 16,
+   "chg1y": -6.4,
+   "chg60d": -2.5,
+   "sampleDays": 2661,
    "sampleFrom": "20160101",
    "sampleShort": false,
    "tierIdx": 4
@@ -3273,14 +3273,14 @@ window.BROAD = {
    "etf": "sh588000",
    "etfName": "科创50ETF",
    "cat": "科创成长",
-   "asOf": "2026-12-11",
-   "close": 1347.97,
-   "chg": -2.82,
-   "pe": 61.54,
-   "pePct10y": 62.2,
-   "pePct5y": 76.2,
-   "pePct3y": 60.4,
-   "pePct1y": 11.5,
+   "asOf": "2026-12-14",
+   "close": 1333.12,
+   "chg": -1.1,
+   "pe": 33.49,
+   "pePct10y": 19.7,
+   "pePct5y": 25.4,
+   "pePct3y": 26.4,
+   "pePct1y": 0.4,
    "peStats": {
     "min": 23.38,
     "p25": 36.01,
@@ -3599,17 +3599,17 @@ window.BROAD = {
     ],
     [
      "2026-12",
-     61.54
+     33.49
     ]
    ],
-   "erp": -0.13,
-   "pos52": 19,
-   "chg1y": 1.7,
-   "chg60d": -14.1,
-   "sampleDays": 1563,
+   "erp": 1.24,
+   "pos52": 17,
+   "chg1y": 1.1,
+   "chg60d": -14.2,
+   "sampleDays": 1564,
    "sampleFrom": "20200706",
    "sampleShort": false,
-   "tierIdx": 3
+   "tierIdx": 0
   }
  ]
 };
