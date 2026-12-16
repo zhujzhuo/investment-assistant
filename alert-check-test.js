@@ -47,6 +47,61 @@ assert("wkup 组合确认项接入", /addTech\("红利低波", "wkup"/.test(SRC)
 assert("wkup 定位为组合确认（不单独加仓）", SRC.indexOf("组合确认项") >= 0);
 assert("RSI 消息含当前 RSI 值", SRC.indexOf("现 RSI") >= 0);
 
+// 2f. 中证红利「三重共振」自定义组合加仓提醒（2026-12-16）
+//   条件：跌破年线(ma250) + 周BOLL中轨以下(wk.mid) + 周K向上(wkUp)，三者 AND 才推一条【实际加仓】。
+console.log("== 2f. 三重共振组合提醒 ==");
+assert("TRIPLE 组合配置存在且限定中证红利", /const TRIPLE = \{[\s\S]*?name: "中证红利"/.test(SRC) &&
+  /combo_中证红利_triple/.test(SRC));
+assert("组合为一个固定去重键（走既有状态机）", /key: TRIPLE.key/.test(SRC));
+assert("三条件为 AND 判定", /hit: c1 && c2 && c3/.test(SRC));
+assert("现价对照年线与中轨两个门槛", /const c1 = px <= ma, c2 = px <= mid, c3 = up/.test(SRC));
+assert("周K向上取快照 wkUp === true", /d\.wkUp === true/.test(SRC));
+assert("快照缺年线/中轨时不做判断（宁可不推）", /if \(ma == null \|\| mid == null\) return null/.test(SRC));
+assert("组合信号级别为实际加仓", /key: TRIPLE.key, level: "实际加仓"/.test(SRC));
+assert("组合成立吸收被覆盖的单项观察", /tech_中证红利_ma250/.test(SRC) && /tech_中证红利_wkup/.test(SRC) &&
+  /alerts\.splice\(i, 1\)/.test(SRC));
+assert("组合提醒逐项列出三个条件明细", /①跌破年线/.test(SRC) && /②中轨以下/.test(SRC) && /③周K向上/.test(SRC));
+assert("诚实标注自定义组合、不虚构回测 pp", /自定义组合触发/.test(SRC) && /不额外计 pp/.test(SRC) &&
+  /不与「周BOLL下轨 \+5pp」重复叠加/.test(SRC));
+assert("组合判定只对中证红利调用", /addTriple\("中证红利", c, csiPx\)/.test(SRC));
+
+// 演练：用当前快照锚动态构造价格，不写死数值（快照每日刷新也能过）
+// 注意 gA 在 2d 段才定义，这里独立加载一份，避免依赖插入顺序。
+const gT = { window: {} };
+new Function("window", fs.readFileSync(path.join(DIR, "data", "asset.js"), "utf8"))(gT.window);
+const tD = gT.window.ASSET.dividend.csi, tMa = tD.ma250, tMid = tD.wk && tD.wk.mid;
+assert("演练前提：年线与中轨快照可用且不相等", tMa != null && tMid != null && Math.abs(tMa - tMid) > 1e-6);
+const pxAll = (Math.min(tMa, tMid) * 0.99).toFixed(2);       // 同时跌破年线与中轨
+const pxTwo = ((tMa + tMid) / 2).toFixed(2);                  // 只满足其中一个价位条件
+const outAll = execFileSync(NODE, [path.join(DIR, "alert-check.js"), "--dry", "--px=sh000922:" + pxAll], { encoding: "utf8", timeout: 60000 });
+const outTwo = execFileSync(NODE, [path.join(DIR, "alert-check.js"), "--dry", "--px=sh000922:" + pxTwo], { encoding: "utf8", timeout: 60000 });
+const keyAll = ((outAll.match(/触发键: (.+)/) || [])[1] || "");
+const keyTwo = ((outTwo.match(/触发键: (.+)/) || [])[1] || "");
+if (tD.wkUp === true) {
+  assert("三条件全满足 → 推一条组合加仓提醒", keyAll.indexOf("combo_中证红利_triple") >= 0 &&
+    /【实际加仓】中证红利 三重共振/.test(outAll), "触发键：" + keyAll);
+  assert("组合明细显示三项全部 ✓", /①跌破年线[\s\S]{0,60}✓[\s\S]{0,60}②中轨以下[\s\S]{0,60}✓[\s\S]{0,60}③周K向上[\s\S]{0,40}✓/.test(outAll));
+  assert("组合成立时吸收中证红利单项观察（不重复推送）",
+    keyAll.indexOf("tech_中证红利_ma250") < 0 && keyAll.indexOf("tech_中证红利_wkup") < 0, "触发键：" + keyAll);
+  assert("只满足 2/3 项 → 不推组合提醒", keyTwo.indexOf("combo_中证红利_triple") < 0, "触发键：" + keyTwo);
+  assert("只满足 2/3 项时单项观察仍保留（不误伤）",
+    keyTwo.indexOf("tech_中证红利_ma250") >= 0 || keyTwo.indexOf("tech_中证红利_wkmid") >= 0 ||
+    keyTwo.indexOf("tech_中证红利_wkup") >= 0, "触发键：" + keyTwo);
+} else {
+  assert("本周周K收阴 → 即使价位满足也不推组合提醒", keyAll.indexOf("combo_中证红利_triple") < 0);
+}
+assert("组合提醒文案注明执行后更新已执行仓位", /执行后更新「已执行仓位」/.test(outAll) || tD.wkUp !== true);
+
+// 页面同步：app.js 展示状态行 + 说明不改仓位叠加；SW 已 bump
+console.log("== 2g. 页面同步与版本 ==");
+const APP = fs.readFileSync(path.join(DIR, "app.js"), "utf8");
+assert("app.js 有三重共振状态行函数", /function tripleRow\(d\)/.test(APP));
+assert("状态行仅挂在中证红利卡片", /if \(key === "csi"\) s \+= tripleRow\(d\)/.test(APP));
+assert("状态行展示 3 项满足数与不推提醒说明", /当前满足 " \+ n \+ "\/3 项，不推提醒；全部满足才触发/.test(APP));
+assert("页面注明自定义组合不计 pp、不改仓位叠加", /不额外计 pp、不改仓位叠加/.test(APP));
+assert("页面注明微信推【实际加仓】", /微信推一条【实际加仓】提醒/.test(APP));
+assert("SW 已 bump 到 v52", /const CACHE = "ia-cache-v52"/.test(fs.readFileSync(path.join(DIR, "sw.js"), "utf8")));
+
 // 2d. 下一档必须取「最近的更高一档」（防降序数组 + find 跳到最高档的回归）
 console.log("== 2d. 升档取最近一档（防回归）==");
 const ladM = SRC.match(/const LADDER = \[([\s\S]*?)\];/);

@@ -2,6 +2,9 @@
 // 判定口径（与 app.js 完全一致）：
 //   ① 档位升档触发价：pxT = px0·dy0 / (下一档利差 + 国债)，收盘锚来自 data/asset.js 快照
 //   ③ 周 BOLL 下轨（两标的均 +5pp）；④ 周 K 收阳（组合确认项，不单独加仓）
+//   ⑤ 中证红利「三重共振」（2026-12-16 用户自定义）：跌破年线 + 周 BOLL 中轨以下 + 周 K 向上，三者同时满足 → 一条加仓提醒。
+//      三个单项在 6 年回测里都无独立增益（年线 −0.30pp、中轨 −1.74pp、周 K 仅组合确认），
+//      故本条按用户要求作为「加仓提醒」推送，但明确标注自定义组合、不虚构回测 pp、不叠加进仓位计算。
 // 距离口径：全部用「真实跌幅」1 − 触发价/现价（与日报、页面 ETF 折算价一致）。
 //   注意：档位触发价 pxT = px0·dy0/(th+bondY) = 分红额 D ÷ (目标利差+国债)，
 //   在「分红额不变」假设下是一个**与价格无关的绝对价位**——红利上涨不会把触发价抬高，
@@ -57,6 +60,11 @@ const TECH = {
   csi: { ma250: 0, rsi: 0, wklow: 5, wkup: 0 },
   lowvol: { ma250: 3, rsi: 2, wklow: 5, wkup: 0 }
 };
+// 中证红利「三重共振」组合条件（用户自定义，非回测有效位）
+//   ma250 = 现价跌破年线；wkmid = 现价在周 BOLL 中轨以下；wkup = 本周周 K 收阳/走平
+//   三者同时满足才推一条【实际加仓】；组合成立时吸收被覆盖的单项观察提示，保持消息精简。
+const TRIPLE = { name: "中证红利", key: "combo_中证红利_triple",
+  label: "三重共振（跌破年线 + 中轨以下 + 周K向上）" };
 
 function get(url) {
   return new Promise((resolve, reject) => {
@@ -244,6 +252,19 @@ function saveJSON(f, o) { fs.writeFileSync(f, JSON.stringify(o, null, 1), "utf8"
     }
   }
 
+  // 中证红利「三重共振」组合判定：三个条件全部用实时价对照收盘快照锚（年线/中轨/本周周K），
+  // 快照缺字段时不做判断（宁可不推，也不误推）。返回 null = 数据不足；否则返回 hit 与逐项明细。
+  function addTriple(name, d, px) {
+    if (px == null || name !== TRIPLE.name) return null;
+    const ma = d.ma250, mid = d.wk && d.wk.mid, up = d.wkUp === true;
+    if (ma == null || mid == null) return null;
+    const c1 = px <= ma, c2 = px <= mid, c3 = up;
+    const detail = "①跌破年线 " + fmtPx(px) + " ≤ " + fmtPx(ma) + (c1 ? " ✓" : " ✗") +
+      "；②中轨以下 " + fmtPx(px) + " ≤ " + fmtPx(mid) + (c2 ? " ✓" : " ✗") +
+      "；③周K向上 " + (c3 ? "本周收阳/走平 ✓" : "本周收阴 ✗");
+    return { hit: c1 && c2 && c3, detail: detail };
+  }
+
   // 降档减仓（与加仓对称）：价涨 → 股息率降 → 利差收窄跨档向下 → 档位仓降。
   // 触发价 pxT = 分红额 D ÷(下一档利差+国债)，与页面「减仓参考价」同式；同样走 3pp 执行带宽。
   function addTrim(name, d, px) {
@@ -288,6 +309,20 @@ function saveJSON(f, o) { fs.writeFileSync(f, JSON.stringify(o, null, 1), "utf8"
   addTech("中证红利", "ma250", c, csiPx);
   addTech("中证红利", "wklow", c, csiPx);    // +5pp
   addTech("中证红利", "wkup", c, csiPx);     // 组合确认项
+  // 三重共振（用户自定义组合）：三者同时满足 → 一条【实际加仓】提醒；
+  // 组合成立时吸收「跌破年线」「周K状态」两条已被覆盖的单项观察，避免一次推送里重复三条。
+  const triple = addTriple("中证红利", c, csiPx);
+  if (triple && triple.hit) {
+    for (let i = alerts.length - 1; i >= 0; i--) {
+      if (alerts[i].key === "tech_中证红利_ma250" || alerts[i].key === "tech_中证红利_wkup") alerts.splice(i, 1);
+    }
+    alerts.push({
+      key: TRIPLE.key, level: "实际加仓",
+      title: "中证红利 " + TRIPLE.label + " → 加仓",
+      detail: triple.detail + "\n自定义组合触发，建议分批加仓（时机仓）；" +
+        "三个单项均无回测增益，本条不额外计 pp、不与「周BOLL下轨 +5pp」重复叠加；执行后更新「已执行仓位」。"
+    });
+  }
 
   // ---------- 宽基指数「低估定投」提醒（与红利信号共用推送通道）----------
   // 口径唯一真源：data/index.js 的 BROAD.ladder / list[].tierIdx（fetch-index.js 生成，10 年 PE 分位定档）。

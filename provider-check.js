@@ -79,7 +79,9 @@ console.log("=== 3. 在线 qt 拉取冒烟（qtFetch） ===");
     assert("qt 茅茅 px>0 且 PE 与 westock 同值口径", a && a.price > 0 && a.pe_ratio > 0, JSON.stringify(a && { px: a.price, pe: a.pe_ratio }));
     assert("qt 腾讯 px>0 且 PE-TTM>0", h && h.price > 0 && h.pe_ratio > 0, JSON.stringify(h && { px: h.price, pe: h.pe_ratio }));
     assert("qt 上证 px>0 且成交额>1e11", i && i.price > 0 && i.amount > 1e11, JSON.stringify(i && { px: i.price, amt: i.amount }));
-    assert("qt 茅茅 52周高≈1539.98", a && Math.abs(a.high_52week - 1539.98) < 1, a && a.high_52week);
+    // 52 周高是滚动窗口，会随行情上移（2026-12-16 实测已从 10-09 的 1539.98 走到 1558.73）。
+    // 写死具体值必然过期 → 改为业务规则校验：有效正数、且不低于现价（略有容差）。
+    assert("qt 茅茅 52周高为有效值且不低于现价（滚动窗口）", a && a.high_52week > 0 && a.high_52week >= a.price * 0.99, a && a.high_52week);
     assert("qt 与 westock 茅茅价格一致（同源）", a && Math.abs(a.price / quotes["sh600519"].price - 1) < 0.005, a && a.price + " vs " + quotes["sh600519"].price);
   } catch (e) {
     assert("在线拉取异常: " + e.message, false);
