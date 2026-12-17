@@ -1,20 +1,20 @@
 // 名单归档基线 + 与上期变动（gen-baseline.js 自动生成，每日 18:00 覆盖；请勿手改）
 window.IA_BASELINE = {
  "version": 1,
- "asOf": "2026-12-16",
- "prevAsOf": "2026-12-15",
+ "asOf": "2026-12-17",
+ "prevAsOf": "2026-12-16",
  "lists": {
   "picks": {
    "steady": [
     {
      "code": "sz000651",
      "name": "格力电器",
-     "reason": "股息率 7.6%，PE 8.9 倍，PB 1.47"
+     "reason": "股息率 7.6%，PE 8.9 倍，PB 1.46"
     },
     {
      "code": "sz000568",
      "name": "泸州老窖",
-     "reason": "股息率 6.5%，PE 22.7 倍，PB 2.76"
+     "reason": "股息率 6.6%，PE 22.5 倍，PB 2.74"
     },
     {
      "code": "hk00941",
@@ -81,19 +81,19 @@ window.IA_BASELINE = {
     {
      "code": "hk00700",
      "name": "腾讯控股",
-     "dist": -14.9,
+     "dist": -15,
      "score": 8.4
     },
     {
      "code": "hk00388",
      "name": "香港交易所",
-     "dist": 24,
+     "dist": 23.2,
      "score": 8.2
     },
     {
      "code": "hk00941",
      "name": "中国移动",
-     "dist": 24.4,
+     "dist": 23.8,
      "score": 7.2
     },
     {
@@ -113,7 +113,7 @@ window.IA_BASELINE = {
     {
      "code": "hk09988",
      "name": "阿里巴巴",
-     "dist": -22
+     "dist": -22.1
     },
     {
      "code": "sz300274",
@@ -123,12 +123,12 @@ window.IA_BASELINE = {
     {
      "code": "hk06181",
      "name": "老铺黄金",
-     "dist": -4.1
+     "dist": -4.2
     },
     {
-     "code": "sh603259",
-     "name": "药明康德",
-     "dist": -0.3
+     "code": "hk09992",
+     "name": "泡泡玛特",
+     "dist": -0.7
     }
    ]
   },
