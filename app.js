@@ -213,7 +213,7 @@
     core:   { name: "推荐：中证800 + 中证1000（避免成分重叠）", codes: ["000906", "000852"] },
     simple: { name: "大盘+小盘：沪深300 + 中证1000", codes: ["000300", "000852"] },
     three:  { name: "三档：沪深300 + 中证500 + 中证1000", codes: ["000300", "000905", "000852"] },
-    all:    { name: "全部 6 只等权（含重叠，仅作参考）", codes: null }
+    all:    { name: "全部 7 只等权（含重叠，仅作参考）", codes: null }
   };
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
@@ -230,6 +230,8 @@
     if (!t) return '<span style="color:#8a93a3">样本不足</span>';
     return '<b style="color:' + tierColor(t) + '">' + esc(t.label) + ' · ' + t.mult + '×</b>';
   }
+  // 口径标记：创业板50 的 PE 来自腾讯自选股（国证系列），与其余 6 只中证官网 peg 发布方不同
+  function broadAltPe(o) { return !!(o && o.peSource && String(o.peSource).indexOf("中证") < 0); }
   function broadSpark(hist, cur, color) {
     if (!hist || hist.length < 2) return '<span class="muted small">历史序列不足</span>';
     var vals = hist.map(function (x) { return x[1]; });
@@ -379,10 +381,17 @@
       var t = broadTier(o);
       return esc(o.name) + ' <b style="color:' + tierColor(t) + '">' + num(o.pePct10y, 1) + '%</b>（' + esc(t ? t.label : "样本不足") + '）';
     }).join('、');
+    var core4Codes = ["000300", "000905", "000906", "000852"];
+    var rest3 = list.filter(function (o) { return core4Codes.indexOf(o.code) < 0; });
+    var rest3txt = rest3.map(function (o) {
+      var t = broadTier(o);
+      return esc(o.name) + ' <b style="color:' + tierColor(t) + '">' + num(o.pePct10y, 1) + '%</b>（' + esc(t ? t.label : "样本不足") + '）';
+    }).join('、');
     h += '<div class="card verdict"><b>当前结论：' + (allCheap ? '宽基整体处于偏低估区。' : '没有全面低估，是「结构性偏低 + 近一年低位」。') + '</b>' +
       '<div class="small" style="margin-top:6px">按 <b>10 年 PE 分位</b>：' + c4txt + '。' +
       '全样本最低是 <b>' + esc(low ? low.name : "—") + '</b>（' + num(low ? low.pePct10y : null, 1) + '%），最高是 <b>' +
       esc(high ? high.name : "—") + '</b>（' + num(high ? high.pePct10y : null, 1) + '%）。<br>' +
+      '<b>另 ' + rest3.length + ' 只（成长/超大盘）：</b>' + (rest3txt || '—') + '。<br>' +
       '<b>值得加码：</b>' + (cheap.length ? cheap.map(function (o) { return esc(o.name); }).join('、') : '无') +
       '　<b>应减半或暂停：</b>' + (dear.length ? dear.map(function (o) { return esc(o.name); }).join('、') : '无') + '<br>' +
       '<b>两个背离要看懂：</b>① 5 年分位普遍高于 10 年分位（近 5 年估值中枢下移），10 年分位「偏低」不等于绝对便宜；' +
@@ -400,11 +409,11 @@
       h += '<tr><td><b>' + esc(o.name) + '</b><div class="muted small">' + esc(o.cat) + ' · ' + esc(o.code) + '</div></td>' +
         '<td>' + num(o.close, 2) + '</td>' +
         '<td class="' + cls(o.chg) + '">' + (o.chg > 0 ? "+" : "") + pct(o.chg) + '</td>' +
-        '<td><b>' + num(o.pe, 2) + '</b></td>' +
+        '<td><b>' + num(o.pe, 2) + '</b>' + (broadAltPe(o) ? '<sup title="PE 口径不同，见下方脚注">*</sup>' : '') + '</td>' +
         '<td><b style="color:' + tierColor(t) + '">' + num(o.pePct10y, 1) + '%</b></td>' +
         '<td>' + num(o.pePct5y, 1) + '%</td>' +
         '<td>' + num(o.pePct3y, 1) + '%</td>' +
-        '<td>' + num(o.erp, 2) + 'pp</td>' +
+        '<td>' + num(o.erp, 2) + 'pp' + (broadAltPe(o) ? '<sup title="ERP 口径不同，见下方脚注">*</sup>' : '') + '</td>' +
         '<td>' + (o.pos52 == null ? "—" : o.pos52 + '%') + '</td>' +
         '<td class="' + cls(o.chg1y) + '">' + pct(o.chg1y, 1) + '</td>' +
         '<td>' + (g20 ? (g20.drop > 0 ? '<b>还差 ' + num(g20.drop * 100, 1) + '%</b>' +
@@ -414,7 +423,10 @@
     }
     h += '</tbody></table></div>' +
       '<div class="muted small" style="margin-top:8px">分位＝历史日频 PE 中「≤ 当前 PE」的占比（0% 最便宜、100% 最贵）；' +
-      'ERP＝盈利收益率 100/PE − 10Y 国债 ' + num(bond, 2) + '%，越高越有吸引力；10 年分位为定投主口径。</div></div>';
+      'ERP＝盈利收益率 100/PE − 10Y 国债 ' + num(bond, 2) + '%，越高越有吸引力；10 年分位为定投主口径。<br>' +
+      '<b>* 口径差异：</b>' + esc(BR.peSourceNote || "创业板50 采用腾讯自选股加权 PE-TTM + 国证指数日行情，与其余 6 只中证官网滚动市盈率 peg 发布方不同。") +
+      '分位、档位、距低估都按各自 10 年日频序列同式计算，可比较「相对自身历史贵不贵」；' +
+      'PE 绝对值与 ERP 不要跨口径横向排序。</div></div>';
 
     // ②b 距低估还要跌多少：门槛 = 10 年 PE 序列在 20%/40% 分位处的 PE，折成收盘锚点位
     h += '<div class="card"><h3>📉 距低估还要跌多少（按当前点位折算）</h3>' +
@@ -530,8 +542,9 @@
           ' → <b>¥' + r.liveAmount.toLocaleString() + '</b>';
       }).join('<br>') : '当前点位与估值锚一致，今日档位＝收盘锚档位；点「↻ 刷新行情」拿到盘中价后会自动重算。') + '</div>';
     h += '<div class="muted small" style="margin-top:8px">默认组合说明：<b>中证800 = 沪深300 + 中证500</b>、上证50 ⊂ 沪深300，' +
-      '同时定投 300/500/800/50 会重复暴露同一批大盘股；科创50 与上证50 当前一个 ERP 极薄、一个 10 年分位很高，' +
-      '所以默认只投「中证800（大中盘）+ 中证1000（小盘）」。想投别的用上方下拉切换。</div>' +
+      '同时定投 300/500/800/50 会重复暴露同一批大盘股；科创50、创业板50 属成长风格，成分集中在光模块 / 电池 / 半导体，' +
+      '涨跌停 ±20%、波动与回撤明显大于大盘宽基，且与纳指定投、A 股个股池的科技成长敞口叠加，' +
+      '所以默认只投「中证800（大中盘）+ 中证1000（小盘）」。想加成长敞口用上方下拉单独切换，别直接等权全买。</div>' +
       '<div class="note" style="margin-top:8px"><b>口径：</b>「今日档位」＝当前点位折算的隐含 PE（收盘锚 PE × 现价 / 收盘锚点位，假设盈利不变）' +
       '对照 10 年 PE 分位门槛重定档；<b>收盘锚档位与微信提醒仍只看收盘 PE 分位</b>，盘中跌破门槛不会立刻改档、收盘后才跨档。' +
       '涨跌列在刷新行情后为实时当日涨跌，未刷新时为官网快照涨跌；门槛随 10 年滚动窗口每日微调，财报盈利变化会移动门槛。' +
@@ -596,7 +609,7 @@
       kvRow("执行时间", "每交易日 <b>10:15</b>（北京时间），WorkBuddy 云端任务，不依赖本机开机") +
       kvRow("去重", "<b>同档不重推</b>：记录上次档位，只在跨档当天推一次；分红/行情抖动造成的同档微动不打扰") +
       kvRow("资金口径", "提醒只给<b>档位与本期金额</b>，执行后去「整体投顾 → 红利资产」更新已执行仓位；宽基独立记账，不动存量") +
-      kvRow("数据源", "中证指数官网每日收盘 PE → data/index.js；云端任务从 GitHub 实时拉取，口径由脚本唯一决定") +
+      kvRow("数据源", "中证指数官网每日收盘 PE（创业板50 为国证官网日行情 + 腾讯自选股 PE-TTM）→ data/index.js；云端任务从 GitHub 实时拉取，口径由脚本唯一决定") +
       '</div><div class="note" style="margin-top:10px"><b>消息长这样（精简到一眼看完）：</b><pre style="white-space:pre-wrap;margin:6px 0 0;font-family:inherit;font-size:12.5px">' +
       sampleMsg + '</pre></div></div>';
 
@@ -606,13 +619,17 @@
       kvRow("存量仓位", "<b>不动</b>：红利资产（利差档位仓）、纳指、A股个股、美股各自的仓位规则照旧") +
       kvRow("资金来源", "宽基定投走<b>新增资金 / 货币端</b>独立通道，每期按上表金额划入，不从存量里卖出腾挪") +
       kvRow("权益上限", "宽基与红利、个股都属 A 股权益，合计暴露要一起看；若整体权益已高，优先降低定投基准而不是砍存量") +
-      kvRow("重叠提醒", "沪深300 / 中证500 / 中证800 / 上证50 成分高度重叠，红利策略也含大量大盘价值股 —— 别用「多买几只」当分散") +
+      kvRow("重叠提醒", "沪深300 / 中证500 / 中证800 / 上证50 成分高度重叠，红利策略也含大量大盘价值股；科创50 / 创业板50 的宁德时代、中际旭创、新易盛等成长龙头又与纳指定投、A 股个股池的科技敞口叠加 —— 别用「多买几只」当分散") +
       kvRow("财报重估", "PE 分母是滚动盈利，财报季会自然更新；本页每日跟收盘 PE 走，无需像个股那样手工重估买点") +
       '</div></div>';
 
-    h += '<div class="note"><b>口径与风险：</b>PE 采用中证指数官网「滚动市盈率 peg」日频收盘序列，' +
-      '与腾讯行情自带的 PE 字段口径不同，本页<b>只用官网序列</b>、不与其它页估值混用；分位为相对自身历史的位置，不是绝对便宜证明。' +
-      '样本不足 3 年的指数不给档位结论。10 年分位与 5 年分位、ERP 可能背离，看结论卡的两条提示。' +
+    h += '<div class="note"><b>口径与风险：</b>6 只中证/上证系宽基的 PE 采用中证指数官网「滚动市盈率 peg」日频收盘序列；' +
+      '创业板50（399673）属深证/国证系列、中证官网不覆盖，改用<b>国证指数官网日行情 + 腾讯自选股加权 PE-TTM</b>' +
+      '（历史基线 index-pe-src.json 季度复核：近 1 年全日频、更早每 3 个交易日 1 点的均匀采样，每日由 fetch-index.js 追加当日 PE）。' +
+      '两者同为加权滚动市盈率，但发布方与采样密度不同，<b>PE 绝对值与 ERP 不宜横向排序</b>；' +
+      '分位、档位、距低估都按各自 10 年历史序列同式计算，采样段对 10 年分位的影响 &lt;1.5pp。' +
+      '分位是相对自身历史的位置，不是绝对便宜证明；样本不足 3 年的指数不给档位结论。' +
+      '10 年分位与 5 年分位、ERP 可能背离，看结论卡的两条提示。' +
       '定投不预测点位，下跌趋势中请坚持分批、控制单期金额。</div>';
     h += '<div class="muted small" style="margin:8px 0">' + window.DISCLAIMER + '</div>';
     $("broad-body").innerHTML = h;

@@ -23,14 +23,19 @@ const DIR = __dirname;
 const OUT = path.join(DIR, "data", "index.js");
 const RAW = path.join(DIR, "data", "index-raw.json");
 
-// 6 个宽基 + 各自场内可投 ETF（代码均已在 qt.gtimg.cn 验证）
+// 7 个宽基 + 各自场内可投 ETF（代码均已在 qt.gtimg.cn 验证）
+// src="csi"（默认）：中证指数官网 index-perf，日频收盘 + 滚动市盈率 peg；
+// src="cni"：深证/国证系列（399xxx）中证官网不覆盖，改用「国证官网日行情 + 腾讯自选股加权 PE-TTM」，
+//   PE 历史基线存于 index-pe-src.json（gen-index-pe-src.js 季度复核），每日用 qt.gtimg.cn 追加最新点。
+//   两者同为「加权滚动 PE」口径，但发布方不同，页面已标注 PE 绝对值 / ERP 不宜横向比较。
 const IDX = [
   { code: "000300", name: "沪深300",  qt: "sh000300", etf: "sh510300", etfName: "沪深300ETF",  cat: "大盘蓝筹" },
   { code: "000905", name: "中证500",  qt: "sh000905", etf: "sh510500", etfName: "中证500ETF",  cat: "中盘" },
   { code: "000906", name: "中证800",  qt: "sh000906", etf: "sh515800", etfName: "中证800ETF",  cat: "大中盘" },
   { code: "000852", name: "中证1000", qt: "sh000852", etf: "sh512100", etfName: "中证1000ETF", cat: "小盘" },
   { code: "000016", name: "上证50",   qt: "sh000016", etf: "sh510050", etfName: "上证50ETF",   cat: "超大盘价值" },
-  { code: "000688", name: "科创50",   qt: "sh000688", etf: "sh588000", etfName: "科创50ETF",   cat: "科创成长" }
+  { code: "000688", name: "科创50",   qt: "sh000688", etf: "sh588000", etfName: "科创50ETF",   cat: "科创成长" },
+  { code: "399673", name: "创业板50", qt: "sz399673", etf: "sz159949", etfName: "创业板50ETF", cat: "成长龙头", src: "cni" }
 ];
 
 // 定投档位表：前端页面与 alert-check.js 共用此表（唯一真源，避免两处口径漂移）
@@ -84,6 +89,54 @@ async function fetchIndex(code, end, retry) {
     }
   }
 }
+// 深证/国证系列：取统一结构 [{tradeDate, peg, close, changePct}]，供下方同一套分位/门槛计算复用。
+// 收盘/涨跌来自国证指数官网（hq.cnindex.com.cn，日频全历史、每日更新、无需鉴权）；
+// PE 来自「静态基线 index-pe-src.json + 腾讯行情当日 PE-TTM」。
+// 国证时间戳为北京时间当日 00:00（= UTC 前一日 16:00），加 8 小时还原北京日期
+function ymdFromTs(ts) {
+  const d = new Date(Number(ts) + 8 * 3600 * 1000);
+  return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, "0") +
+    String(d.getUTCDate()).padStart(2, "0");
+}
+async function fetchCni(ix) {
+  const txt = await get("https://hq.cnindex.com.cn/market/market/getIndexDailyData?indexCode=" + ix.code);
+  const j = JSON.parse(txt);
+  if (!j || j.code !== 200 || !j.data || !Array.isArray(j.data.data) || j.data.data.length < 100)
+    throw new Error("国证日行情异常或样本不足");
+  const peMap = {};
+  try {
+    const src = JSON.parse(fs.readFileSync(path.join(DIR, "index-pe-src.json"), "utf8"));
+    (src.series || []).forEach((r) => { if (r[1] > 0) peMap[r[0]] = r[1]; });
+  } catch (e) { throw new Error("index-pe-src.json 缺失（先跑 node gen-index-pe-src.js）"); }
+  // 腾讯行情 qt.gtimg.cn 第 39 字段 = 市盈率(TTM)，与中证官网 peg 同为加权滚动口径；
+  // 日链在北京时间 18:00 后运行，此时为收盘值；盘中运行则为实时值，页面按「收盘锚」注明。
+  let livePe = null, liveStamp = "";
+  try {
+    const q = await get("https://qt.gtimg.cn/q=" + ix.qt);
+    const m = /"([^"]+)"/.exec(q);
+    const f = (m[1] || "").split("~");
+    const v = Number(f[39]);
+    if (isFinite(v) && v > 0) { livePe = v; liveStamp = String(f[30] || ""); }
+  } catch (e) { /* 拿不到就沿用静态基线最后一点 */ }
+  const rows = j.data.data.map((r) => ({
+    tradeDate: ymdFromTs(r[0]), close: r[5], changePct: (typeof r[7] === "number" ? r[7] * 100 : null)
+  })).filter((x) => /^\d{8}$/.test(x.tradeDate) && x.tradeDate >= START && x.close > 0);
+  const lastDay = rows.length ? rows[rows.length - 1].tradeDate : "";
+  // 只在收盘后（北京时间 15:00 起）用腾讯实时 PE 覆盖当日收盘锚；盘中沿用静态基线收盘值，
+  // 避免把盘中 PE 当成收盘 PE 写进档位判定（云端日链 18:00 跑，天然落在收盘后）。
+  const qDate = liveStamp.slice(0, 8), qClock = liveStamp.slice(8);
+  if (livePe != null && lastDay && qDate === lastDay && qClock >= "150000") peMap[lastDay] = livePe;
+  else if (livePe != null && qDate === lastDay) console.log("  · " + ix.name + " 盘中 PE 不覆盖收盘锚，沿用 " + (peMap[lastDay] || "静态基线"));
+  else if (livePe != null) console.log("  ⚠ " + ix.name + " 腾讯行情日期 " + qDate + " 与国证最新交易日 " + lastDay + " 不一致，沿用静态基线");
+  return rows.map((x) => Object.assign(x, { peg: peMap[x.tradeDate] || null }))
+    .filter((x) => x.peg > 0);
+}
+// 统一入口：返回 [{tradeDate:'YYYYMMDD', peg, close, changePct}]（changePct 单位 %）
+async function loadSeries(ix, end) {
+  if (ix.src === "cni") return fetchCni(ix);
+  const d = await fetchIndex(ix.code, end, 2);
+  return d;   // 中证官网原生字段已符合要求
+}
 function pctOf(series, v) {
   if (!series.length || v == null || !isFinite(v)) return null;
   let le = 0;
@@ -128,7 +181,7 @@ function readPrev(asOf) {
   const list = [], raw = {};
   for (const ix of IDX) {
     let d;
-    try { d = await fetchIndex(ix.code, end, 2); }
+    try { d = await loadSeries(ix, end); }
     catch (e) {
       console.error("✗ " + ix.name + " 拉取失败：" + e.message);
       console.error("  保留现有 data/index.js 不覆盖（本次不更新快照）");
@@ -204,7 +257,8 @@ function readPrev(asOf) {
       sampleDays: arr.length,
       sampleFrom: arr[0].tradeDate,
       sampleShort: sampleShort,
-      tierIdx: tierIdx
+      tierIdx: tierIdx,
+      peSource: ix.src === "cni" ? "腾讯自选股 PE-TTM + 国证指数日行情" : "中证指数官网 index-perf"
     });
     console.log("✓ " + ix.name + " PE " + pe + " · 10y分位 " + p10 + "% · ERP " + (100 / pe - bond).toFixed(2) +
       "pp · 样本 " + arr.length + "日" + (sampleShort ? "（样本不足，不定档）" : ""));
@@ -213,7 +267,11 @@ function readPrev(asOf) {
   const out = {
     generatedAt: asOf,
     asOf: asOf,
-    source: "中证指数官网 index-perf（每日收盘 + 滚动市盈率 peg）｜国债锚 data/asset.js bond10y",
+    source: "中证指数官网 index-perf（每日收盘 + 滚动市盈率 peg）｜创业板50：国证指数官网日行情 + 腾讯自选股加权 PE-TTM（index-pe-src.json 历史基线）｜国债锚 data/asset.js bond10y",
+    peSourceNote: "6 只中证/上证系指数用中证官网滚动市盈率 peg（10 年日频）；创业板50 用腾讯自选股加权 PE-TTM，" +
+      "历史基线为分层采样（近 1 年日频、更早每 3 个交易日 1 点），fetch-index.js 每日追加当日 PE。" +
+      "两者同为加权滚动口径但发布方与采样密度不同，PE 绝对值与 ERP 不宜横向比较；" +
+      "分位 / 档位 / 距低估均按各自 10 年历史序列同式计算（相对自身历史贵不贵可比）。",
     bond10y: bond,
     minSampleDays: MIN_SAMPLE,
     ladder: LADDER,

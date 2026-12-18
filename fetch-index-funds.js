@@ -27,7 +27,7 @@ const OUT = path.join(DIR, "index-funds-src.json");
 const CACHE = "/tmp/ia-funds-cache";
 const USE_CACHE = process.argv.indexOf("--cache") >= 0;
 
-// 6 个宽基 × 各 2 只场内 ETF + 2 只场外联接（A 类）；按「费率 → 规模 → 跟踪误差」择优
+// 7 个宽基 × 各 2 只场内 ETF + 2 只场外联接（A 类）；按「费率 → 规模 → 跟踪误差」择优
 const SEL = {
   "000300": { name: "沪深300", etf: ["510300", "510310"], otc: ["110020", "000051"],
     note: "最成熟的宽基 ETF：主流产品费率都降到 0.20%/年，场内跟踪误差 0.17%~0.20% 属全市场最低一档，按规模/流动性任选其一即可。" },
@@ -40,7 +40,11 @@ const SEL = {
   "000016": { name: "上证50", etf: ["510050", "510100"], otc: ["001051", "001237"],
     note: "注意避开仍收 0.60%/年的老产品（如天弘 530000/001548），长期定投 0.4pp/年的费率差会明显侵蚀收益。" },
   "000688": { name: "科创50", etf: ["588000", "588080"], otc: ["011608", "011612"],
-    note: "⚠ 科创板波动大，场外联接实测跟踪误差 2.3%+，已超基金合同「年化 ≤2%」的目标；长期定投优先场内 ETF。" }
+    note: "⚠ 科创板波动大，场外联接实测跟踪误差 2.3%+，已超基金合同「年化 ≤2%」的目标；长期定投优先场内 ETF。" },
+  "399673": { name: "创业板50", etf: ["159949", "159682"], otc: ["160422", "017949"],
+    note: "⚠ 华安系（159949/160422）是 2016 年首批老产品，仍收 0.60%/年（管理 0.50 + 托管 0.10）；" +
+      "景顺系（159682/017949）已降到 0.20%/年，0.4pp/年的费率差长期定投会明显侵蚀收益。" +
+      "创业板50 涨跌停 ±20%、成分集中在光模块/电池/金融科技，波动显著高于其它宽基，建议控制单期金额。" }
 };
 const TAG = {
   "510300": "规模最大·流动性最好", "510310": "跟踪最紧·费率 0.20%", "110020": "场外规模最大", "000051": "场外跟踪最紧",
@@ -48,9 +52,12 @@ const TAG = {
   "515800": "场内唯一大规模", "515810": "备选·规模偏小", "007856": "场外相对最大(仍<1亿)", "012596": "场外·跟踪尚可",
   "512100": "场内规模最大", "159845": "跟踪误差最低", "006486": "场外规模最大", "011860": "场外跟踪较优",
   "510050": "场内规模最大·成立最早", "510100": "费率低·次选", "001051": "场外跟踪最紧", "001237": "场外·费率低",
-  "588000": "场内规模最大", "588080": "跟踪误差最低", "011608": "场外规模最大", "011612": "场外·跟踪略优"
+  "588000": "场内规模最大", "588080": "跟踪误差最低", "011608": "场外规模最大", "011612": "场外·跟踪略优",
+  "159949": "场内规模最大·成立最早", "159682": "费率 0.20%·规模次之", "160422": "场外规模最大", "017949": "场外费率 0.20%"
 };
-const IDX_TR = { "000300": "H00300", "000905": "H00905", "000906": "H00906", "000852": "H00852", "000016": "H00016", "000688": "N00688" };
+// 前 6 只用中证官网全收益/净收益指数；创业板50 属深证/国证系列，中证官网无对应全收益日频序列，
+// 改用国证官网 399673 价格指数（"CNI:" 前缀），跟踪误差含股息与除息跳变，口径已在 method 注明。
+const IDX_TR = { "000300": "H00300", "000905": "H00905", "000906": "H00906", "000852": "H00852", "000016": "H00016", "000688": "N00688", "399673": "CNI:399673" };
 const UA = "Mozilla/5.0";
 
 function grab(url, name) {
@@ -93,9 +100,20 @@ function teOf(code, idxCode) {
   const sd = start.getFullYear() + pad(start.getMonth() + 1) + pad(start.getDate());
   const ed = end.getFullYear() + pad(end.getMonth() + 1) + pad(end.getDate());
   let idx;
-  try { idx = jget("https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=" + idxCode +
-    "&startDate=" + sd + "&endDate=" + ed, "idx-" + idxCode + ".json").data || []; }
-  catch (e) { return { te: null, dev: null, n: 0 }; }
+  try {
+    if (idxCode.indexOf("CNI:") === 0) {
+      const c = idxCode.slice(4);
+      const jj = jget("https://hq.cnindex.com.cn/market/market/getIndexDailyData?indexCode=" + c, "idx-" + c + ".json");
+      idx = (jj.data && jj.data.data || []).map((r) => {
+        const d = new Date(Number(r[0]) + 8 * 3600 * 1000);  // 国证时间戳为北京时间 00:00
+        return { tradeDate: String(d.getUTCFullYear()) + ("0" + (d.getUTCMonth() + 1)).slice(-2) +
+          ("0" + d.getUTCDate()).slice(-2), close: r[5] };
+      });
+    } else {
+      idx = jget("https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=" + idxCode +
+        "&startDate=" + sd + "&endDate=" + ed, "idx-" + idxCode + ".json").data || [];
+    }
+  } catch (e) { return { te: null, dev: null, n: 0 }; }
   const im = {}; idx.filter((x) => x && x.close > 0).forEach((x) => { im[x.tradeDate] = x.close; });
   const dates = Object.keys(im).sort();
   const diffs = [], fCum = [], iCum = [];
@@ -118,7 +136,7 @@ function teOf(code, idxCode) {
 const out = {
   asOf: "", feeAsOf: new Date().toISOString().slice(0, 10), teWindow: "近 250 交易日",
   source: "规模：东财基金期末净资产(ENDNAV)｜费率：天天基金 F10 基本概况(管理+托管, 年率)｜跟踪误差：基金日净值增长率 vs 对应全收益/净收益指数日收益，日差标准差×√250(年化)",
-  method: "跟踪误差=近250交易日「基金日增长率−全收益指数日收益」的年化标准差；偏离=近1年基金累计净值增长−指数累计收益。全收益指数：H00300/H00905/H00906/H00852/H00016，科创50 用 N00688 净收益指数。",
+  method: "跟踪误差=近250交易日「基金日增长率−全收益指数日收益」的年化标准差；偏离=近1年基金累计净值增长−指数累计收益。全收益指数：H00300/H00905/H00906/H00852/H00016，科创50 用 N00688 净收益指数；创业板50 属深证/国证系列，中证官网无公开全收益日频序列，改用国证官网 399673 价格指数，故其跟踪误差含股息与除息跳变、偏离约含股息拖累，与前 6 只口径不可直接比较。",
   groups: {}
 };
 for (const [code, g] of Object.entries(SEL)) {
@@ -139,4 +157,4 @@ for (const [code, g] of Object.entries(SEL)) {
   }
 }
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
-console.log("→ 写出 " + OUT + "（" + Object.keys(out.groups).length + " 组 / 24 只，锚 " + out.asOf + "）");
+console.log("→ 写出 " + OUT + "（" + Object.keys(out.groups).length + " 组 / 28 只，锚 " + out.asOf + "）");

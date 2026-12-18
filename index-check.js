@@ -40,7 +40,17 @@ global.FileReader = class {}; global.location = { protocol: "https:" };
   .forEach(f => eval(fs.readFileSync(path.join(DIR, f), "utf8")));
 
 const B = window.BROAD;
-assert("BROAD 含 6 个宽基指数", B && B.list && B.list.length === 6, B && B.list && B.list.length);
+assert("BROAD 含 7 个宽基指数", B && B.list && B.list.length === 7, B && B.list && B.list.length);
+const cyb = (B.list || []).filter(o => o.code === "399673")[0];
+assert("创业板50 已加入宽基页（代码/名称/ETF/分位齐全）", !!cyb && cyb.name === "创业板50" &&
+  cyb.qt === "sz399673" && /^sz\d{6}$/.test(cyb.etf) && cyb.pe > 0 && cyb.pePct10y != null && cyb.tierIdx != null);
+assert("创业板50 标注第二数据源口径", !!cyb && /腾讯自选股/.test(cyb.peSource || "") && !!B.peSourceNote);
+assert("生成脚本含国证/腾讯第二数据源分支", /src: "cni"/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
+  /hq\.cnindex\.com\.cn\/market\/market\/getIndexDailyData/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
+  /index-pe-src\.json/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
+const PE_SRC = JSON.parse(fs.readFileSync(path.join(DIR, "index-pe-src.json"), "utf8"));
+assert("PE 历史静态知识源存在且有足够样本（分层采样）", PE_SRC.series.length > 700 &&
+  /每 3 个交易日/.test(PE_SRC.method || "") && PE_SRC.code === "399673");
 assert("档位表 5 档且升序", B.ladder.length === 5 && B.ladder.every((t, i) => i === 0 || t.max > B.ladder[i - 1].max));
 assert("档位倍数随分位单调下降", B.ladder.every((t, i) => i === 0 || t.mult <= B.ladder[i - 1].mult));
 assert("锚日期与国债收益率有效", /^\d{4}-\d{2}-\d{2}$/.test(B.asOf) && B.bond10y > 0);
@@ -60,7 +70,7 @@ assert("门槛点位 = 收盘锚 × 门槛PE/PE（盈利不变）", B.list.every
 assert("生成脚本按分位反查门槛（quantile，非拍脑袋阈值）", /const gates = LADDER\.filter/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
   /quantile\(sorted, t\.max \/ 100\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
 assert("带上期基线（供清单显示较上期变化）", !!B.prev && /^\d{4}-\d{2}-\d{2}$/.test(B.prev.asOf) &&
-  B.prev.asOf < B.asOf && B.prev.list.length === 6 &&
+  B.prev.asOf < B.asOf && B.prev.list.length >= 6 &&
   B.prev.list.every(p => p.pe > 0 && p.pePct10y != null && p.tierIdx != null));
 assert("生成脚本写盘前读取旧快照生成 prev", /function readPrev\(asOf\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")) &&
   /prev: readPrev\(asOf\)/.test(fs.readFileSync(path.join(DIR, "fetch-index.js"), "utf8")));
@@ -69,9 +79,9 @@ assert("生成脚本写盘前读取旧快照生成 prev", /function readPrev\(as
 const F = B.funds;
 const fAll = [];
 for (const gk of Object.keys((F && F.groups) || {})) { const g = F.groups[gk]; fAll.push.apply(fAll, g.etf); fAll.push.apply(fAll, g.otc); }
-assert("BROAD.funds 存在且覆盖 6 个宽基", !!F && Object.keys(F.groups || {}).length === 6);
+assert("BROAD.funds 存在且覆盖 7 个宽基", !!F && Object.keys(F.groups || {}).length === 7 && !!F.groups["399673"]);
 assert("每指数 2 只场内 ETF + 2 只场外联接", Object.values(F.groups).every(g => g.etf.length === 2 && g.otc.length === 2));
-assert("24 只基金字段齐全（代码/名称/费率/规模/跟踪误差/渠道）", fAll.length === 24 &&
+assert("28 只基金字段齐全（代码/名称/费率/规模/跟踪误差/渠道）", fAll.length === 28 &&
   fAll.every(f => f.code && f.name && f.fee > 0 && f.scale > 0 && f.te != null && f.dev != null && f.channel && f.tag));
 assert("费率与跟踪误差量级合理", fAll.every(f => f.fee > 0 && f.fee <= 1 && f.te >= 0 && f.te < 5 && f.scale > 0));
 assert("快照带数据日期与实测口径说明", !!F.asOf && !!F.feeAsOf && /标准差/.test(F.method || ""));
@@ -126,7 +136,7 @@ assert("提醒策略含云端 10:15 与同档不重推", html.indexOf("10:15") >
 assert("页脚免责声明", html.indexOf("非投资建议") >= 0 || html.indexOf("免责") >= 0 || html.indexOf(window.DISCLAIMER.slice(0, 8)) >= 0);
 
 assert("页面含「定投标的推荐」板块", html.indexOf("定投标的推荐") >= 0);
-assert("24 只基金代码全部渲染到页面", fAll.every(f => html.indexOf(">" + f.code + "<") >= 0),
+assert("28 只基金代码全部渲染到页面", fAll.every(f => html.indexOf(">" + f.code + "<") >= 0),
   "缺: " + fAll.filter(f => html.indexOf(">" + f.code + "<") < 0).map(f => f.code).join(","));
 assert("推荐表含年费率/规模/跟踪误差列", html.indexOf("年费率") >= 0 && html.indexOf("规模(亿)") >= 0 && html.indexOf("跟踪误差") >= 0);
 assert("含「怎么选」结论与跟踪误差口径", html.indexOf("怎么选") >= 0 && html.indexOf("年化标准差") >= 0);
@@ -135,6 +145,11 @@ assert("每组有该指数的特别提示（note）", Object.values(F.groups).ev
 
 assert("结论卡给出「距低估」概要（最近的门槛）", html.indexOf("距低估") >= 0 && html.indexOf("离「显著低估」最近的是") >= 0);
 assert("估值总览新增「距显著低估」列", html.indexOf("距显著低估") >= 0 && /还差 [\d.]+%/.test(html));
+assert("页面渲染创业板50 并标注 PE 口径差异", html.indexOf("创业板50") >= 0 &&
+  html.indexOf("口径差异") >= 0 && html.indexOf("PE 绝对值与 ERP 不要跨口径横向排序") >= 0 &&
+  html.indexOf("国证指数官网日行情") >= 0);
+assert("结论卡列出另 3 只成长/超大盘宽基", html.indexOf("另 3 只（成长/超大盘）") >= 0);
+assert("默认组合说明提示成长宽基波动与敞口叠加", html.indexOf("涨跌停 ±20%") >= 0 && html.indexOf("科技成长敞口叠加") >= 0);
 assert("新增「距低估还要跌多少」卡片（两档门槛）", html.indexOf("距低估还要跌多少") >= 0 &&
   html.indexOf("进入「偏低估」") >= 0 && html.indexOf("进入「显著低估」") >= 0);
 assert("门槛卡渲染出门槛 PE / 目标点位 / 跌幅", /PE 降到 [\d.]+/.test(html) && /约 [\d,]+ 点/.test(html) && /还需跌 [\d.]+%/.test(html));
@@ -161,12 +176,12 @@ E = window._broadExpose();
 assert("改基准金额后合计等比放大", E.base === 10000 && E.total === Math.round(expTotal * 2));
 window._dcaSetUni("all");
 E = window._broadExpose();
-assert("切到全部 6 只等权", E.uni === "all" && E.rows.length === 6);
+assert("切到全部 7 只等权", E.uni === "all" && E.rows.length === 7);
 window._dcaSetBase(5000); window._dcaSetUni("core");
 
 console.log("== 4b. 距低估门槛（数据驱动）==");
 const G = window._broadGapExpose();
-assert("暴露 6 个指数的两档门槛距离", G.length === 6 && G.every(r => r.gate20 != null && r.gate40 != null && r.target20 > 0));
+assert("暴露 7 个指数的两档门槛距离", G.length === 7 && G.every(r => r.gate20 != null && r.gate40 != null && r.target20 > 0));
 assert("显著低估(20%)门槛 PE ≤ 偏低估(40%)门槛 PE", G.every(r => r.gate20 <= r.gate40));
 assert("更严格的档位需要跌更多", G.every(r => r.drop20 >= r.drop40 - 0.2));
 assert("跌幅 = 1 − 门槛点位/现价（口径一致）", G.every(r => {
