@@ -62,8 +62,11 @@ eval(fs.readFileSync(path.join(dir, "data/etf.js"), "utf8"));
 const csiSnapPx = window.ASSET.dividend.csi.px, lvSnapPx = window.ASSET.dividend.lowvol.px;
 const etfLivePx = {};
 ["csi", "lowvol"].forEach(k => (window.DIV_ETF[k] || []).forEach(e => {
-  etfLivePx[e.code] = +(e.px * 1.005).toFixed(3);
-  FIXTURE["v_sh" + e.code] = mkQuote("1", e.name, e.code, String(etfLivePx[e.code]), String(e.px), String(e.px), "20261012120530", ["0", "0", "0", "0"]);
+  // 512890 同时是 ASSET.dividend.lowvol 与 DIV_ETF.lowvol[1] 的价格锚；两个文件每日刷新可能不同步，
+  // 构造 fixture 时统一以 ASSET 快照锚为基准，否则「涨跌刷新」「股息率/PE 折算」会跨锚误报。
+  const base = e.code === "512890" ? lvSnapPx : e.px;
+  etfLivePx[e.code] = +(base * 1.005).toFixed(3);
+  FIXTURE["v_sh" + e.code] = mkQuote("1", e.name, e.code, String(etfLivePx[e.code]), String(base), String(base), "20261012120530", ["0", "0", "0", "0"]);
 }));
 const csiLivePx = +(csiSnapPx * 0.9985).toFixed(2), lvLivePx = etfLivePx["512890"];
 FIXTURE.v_sh000922 = mkQuote("1", "中证红利", "000922", String(csiLivePx), String(csiSnapPx), "5612.23", "20261012120545", ["7.38", "0.13", "5656.61", "5600.30"]);
@@ -78,7 +81,7 @@ const snapDiv = {
 };
 // 可投工具 4 只 ETF 的快照现价（首页「ETF 加/减仓参考价」由它折算）
 const snapEtf = {};
-["csi", "lowvol"].forEach(k => (window.DIV_ETF[k] || []).forEach(e => { snapEtf[e.code] = e.px; }));
+["csi", "lowvol"].forEach(k => (window.DIV_ETF[k] || []).forEach(e => { snapEtf[e.code] = e.code === "512890" ? lvSnapPx : e.px; }));
 
 function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 

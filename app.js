@@ -4828,7 +4828,7 @@
     // 红利标的也纳入实时刷新：中证红利指数 sh000922 + 红利低波ETF sh512890，
     // 以及可投工具 4 只红利 ETF（sh515180 / sh515080 / sh563020 / sh512890）+ 6 只纳指 ETF（513100/513300/513870/159632/159941/159513）
     codes.push("sh000922", "sh512890");
-    // 宽基指数（6 个）也实时刷新现价/涨跌；PE 与历史分位保持收盘锚，避免盘中抖动改变定投档位
+    // 宽基指数（7 个）也实时刷新现价/涨跌；PE 与历史分位保持收盘锚，避免盘中抖动改变定投档位
     if (BR.list) for (var bq = 0; bq < BR.list.length; bq++) if (BR.list[bq].qt) codes.push(BR.list[bq].qt);
     if (window.DIV_ETF) {
       ["csi", "lowvol", "nas"].forEach(function (k) {

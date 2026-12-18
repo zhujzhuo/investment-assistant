@@ -200,8 +200,22 @@ const strip = function (s) { return String(s || "").replace(/<[^>]+>/g, ""); };
 assert("中证红利每行都带对应 ETF（515180 / 515080）", rowsC2.every(function (r) { return r.how.indexOf("515180") >= 0 && r.how.indexOf("515080") >= 0; }));
 assert("红利低波每行也带对应 ETF（563020 / 512890）", rowsL2.every(function (r) { return r.how.indexOf("563020") >= 0 && r.how.indexOf("512890") >= 0; }));
 const rsiRow = rowsL2.filter(function (r) { return r.trig.indexOf("RSI") >= 0; })[0];
+// 断言按业务规则写，不写死价格区间（快照价随行情浮动，旧版写死「约 1.1」会在价格上移后误报）：
+// RSI 触发价应低于现价 → 折算出的两只 ETF 参考价都必须低于各自现价（"需再跌"而非"再涨"）。
+const refPrice = function (how, code) {
+  const m = new RegExp(code + " 约 ([\\d.]+)").exec(strip(how));
+  return m ? Number(m[1]) : null;
+};
+const etfNow = function (code) {
+  const all = (window.DIV_ETF.csi || []).concat(window.DIV_ETF.lowvol || []);
+  const e = all.filter(x => x.code === code)[0];
+  return e ? e.px : null;
+};
 assert("红利低波 RSI 行的 ETF 参考价低于现价（符号正确：需再跌不是再涨）",
-  rsiRow && rsiRow.how.indexOf("563020 约 1.1") >= 0 && rsiRow.how.indexOf("512890 约 1.1") >= 0,
+  !!rsiRow && ["563020", "512890"].every(function (c) {
+    const p = refPrice(rsiRow.how, c), n = etfNow(c);
+    return p != null && n != null && p > 0 && p < n;
+  }),
   rsiRow ? strip(rsiRow.how) : "无 RSI 行");
 assert("加仓表新增「加仓幅度与性质」列（区分常态抬升 / 时机性加仓）", planHtml.indexOf("加仓幅度与性质") >= 0);
 assert("加仓表带「怎么读这张表」说明（解释跌得多为何加得少）", planHtml.indexOf("怎么读这张表") >= 0 && planHtml.indexOf("口径不同，不是算错") >= 0);
