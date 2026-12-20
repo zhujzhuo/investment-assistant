@@ -49,6 +49,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: 安装云服务 SDK（sync-to-cloud.js 依赖）
+        run: npm install @tencent-ai/workbuddy-cloud-sdk@dev --no-audit --no-fund
+
       - name: 刷新资产快照（红利/纳指/货币的技术面与股息率锚）
         # 云端没有 westock CLI：fetch-asset.js 会自动用东财公开 K 线接口兜底（日/周/月均可），
         # 只有纳指实时加权 PE 与美股 QQQ 拿不到（沿用旧值）。关键 K 线缺失时脚本不写盘，保留上次快照。
@@ -73,6 +76,13 @@ jobs:
         run: |
           node gen-baseline.js     # 末尾自动执行 archive-snap.js（data/snap-all.js + archive 目录）
           node archive-snap.js      # 幂等兜底
+
+      - name: 同步当日快照到云数据库（WorkBuddy Cloud）
+        # 把 snap-all.js 中的快照写入云数据库 daily_snapshots 表（幂等 upsert，同日重跑覆盖）。
+        # 写入密钥 SNAP_WRITE_KEY 存于 GitHub Secrets，代码/仓库中不含密钥；RLS 对客户端只读。
+        run: node sync-to-cloud.js
+        env:
+          SNAP_WRITE_KEY: ${{ secrets.SNAP_WRITE_KEY }}
 
       - name: 构建单文件版
         run: node build-single.js

@@ -100,7 +100,7 @@ assert("状态行仅挂在中证红利卡片", /if \(key === "csi"\) s \+= tripl
 assert("状态行展示 3 项满足数与不推提醒说明", /当前满足 " \+ n \+ "\/3 项，不推提醒；全部满足才触发/.test(APP));
 assert("页面注明自定义组合不计 pp、不改仓位叠加", /不额外计 pp、不改仓位叠加/.test(APP));
 assert("页面注明微信推【实际加仓】", /微信推一条【实际加仓】提醒/.test(APP));
-assert("SW 已 bump 到 v53", /const CACHE = "ia-cache-v53"/.test(fs.readFileSync(path.join(DIR, "sw.js"), "utf8")));
+assert("SW 已 bump 到 v54", /const CACHE = "ia-cache-v54"/.test(fs.readFileSync(path.join(DIR, "sw.js"), "utf8")));
 
 // 2d. 下一档必须取「最近的更高一档」（防降序数组 + find 跳到最高档的回归）
 console.log("== 2d. 升档取最近一档（防回归）==");

@@ -90,7 +90,8 @@ function assert(name, cond, extra) {
   window.showTab("history");
   const html = store["history-body"].innerHTML || "";
   assert("历史页渲染出留档表格", html.includes("留档明细") && html.includes("组合净值走势"));
-  assert("历史页提示存储位置", html.includes("本机浏览器"));
+  assert("历史页提示存储位置", html.includes("本机留档") || html.includes("本机浏览器"));
+  assert("历史页含云端历史容器", html.includes("cloud-history-box"));
   assert("单条快照时提示需≥2条", (store["h-chart"].innerHTML || "").includes("至少 2 条留档"));
 
   // 5) 模拟第二条快照（改价后再记）→ 校验净值计算

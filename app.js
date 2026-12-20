@@ -4409,6 +4409,92 @@
     h += '</tbody></table></div>';
     return h;
   }
+  // ---------- 云端历史数据（WorkBuddy 云数据库 daily_snapshots 表）----------
+  // 数据来源：sync-to-cloud.js 每日刷新链自动写入（GitHub Actions / WorkBuddy 云端任务）。
+  // 读取通道：云服务 SDK（CDN）+ publicConfig；publicConfig 缺失或 SDK 未加载时自动降级，不影响其他 tab。
+  var CLOUD_READY = !!(window.PUBLIC_CONFIG && window.WorkBuddyCloud && window.WorkBuddyCloud.createWorkBuddyCloud);
+  var cloudClient = null;
+  function cloud() {
+    if (!CLOUD_READY) return null;
+    if (!cloudClient) {
+      try {
+        cloudClient = window.WorkBuddyCloud.createWorkBuddyCloud({
+          endpoint: window.PUBLIC_CONFIG.endpoint,
+          publishableKey: window.PUBLIC_CONFIG.publishableKey
+        });
+      } catch (e) { cloudClient = null; }
+    }
+    return cloudClient;
+  }
+  function fmtDateCN(d) {
+    var s = String(d || "").slice(0, 10);
+    return s.replace(/-/g, "/").replace(/^(\d{4})\//, "$1年").replace(/年(\d{2})\//, "年$1月").replace(/月(\d{2})$/, "月$1日");
+  }
+  function weekRangeLabel(ws) {
+    var d = new Date(ws + "T00:00:00Z");
+    var e = new Date(d.getTime() + 6 * 86400000);
+    var p2 = function (n) { return ("0" + n).slice(-2); };
+    return d.getUTCFullYear() + "/" + p2(d.getUTCMonth() + 1) + "/" + p2(d.getUTCDate()) + " ~ " +
+      e.getUTCFullYear() + "/" + p2(e.getUTCMonth() + 1) + "/" + p2(e.getUTCDate());
+  }
+  function cloudStatusHTML(kind, msg) {
+    return '<div class="card"><b>☁️ 云端历史数据</b> <span class="muted small">（数据长期保存在 WorkBuddy 云数据库，跨设备同步）</span>' +
+      '<div class="muted small" style="margin-top:8px">' + esc(msg) + '</div></div>';
+  }
+  function renderCloudDaily(snaps, sel) {
+    var h = '<div class="card"><b>☁️ 云端历史数据 · 按日查看</b> <span class="muted small">（数据长期保存在 WorkBuddy 云数据库，跨设备同步）</span>';
+    if (!snaps.length) return h + '<div class="muted small" style="margin-top:8px">云数据库暂无归档。</div></div>';
+    var dates = snaps.map(function (x) { return x.snap_date; }).sort().reverse();
+    var cur = sel || dates[0];
+    h += '<div class="btnrow"><select id="cloud-date" style="padding:6px 8px;border:1px solid #d4dae3;border-radius:8px">' +
+      dates.map(function (d) { return opt(d, d, cur); }).join("") + '</select>' +
+      '<button class="btn" onclick="window.cloudViewDay()">查看</button></div>';
+    var s = null;
+    for (var i = 0; i < snaps.length; i++) if (snaps[i].snap_date === cur) { s = snaps[i].payload; break; }
+    if (s) h += snapViewHTML(s);
+    return h + '</div>';
+  }
+  function renderCloudWeekly(weeks) {
+    var h = '<div class="card"><b>☁️ 云端历史数据 · 按周查看</b> <span class="muted small">（每周一~周日，A 股交易周口径）</span>';
+    if (!weeks.length) return h + '<div class="muted small" style="margin-top:8px">云数据库暂无周聚合数据。</div></div>';
+    h += '<div class="tbl-scroll"><table class="tbl"><thead><tr><th>周区间</th><th>交易日</th><th>上证收盘</th><th>上证周涨跌</th><th>日均成交(亿)</th><th>行情截至</th></tr></thead><tbody>';
+    weeks.forEach(function (w) {
+      var sh = w.sh_index || {};
+      var avgTurn = 0, n = 0;
+      (w.daily || []).forEach(function (d) { if (d.turnover != null) { avgTurn += Number(d.turnover); n++; } });
+      h += '<tr><td>' + esc(weekRangeLabel(w.week_start)) + '</td><td>' + (w.trading_days || 0) + ' 天</td>' +
+        '<td>' + num(sh.close, 2) + '</td>' +
+        '<td class="' + cls(sh.chg) + '">' + (sh.chg > 0 ? "+" : "") + pct(sh.chg) + '</td>' +
+        '<td>' + (n ? num(avgTurn / n, 0) : "—") + '</td>' +
+        '<td class="muted small">' + esc(w.as_of_a || "") + '</td></tr>';
+    });
+    return h + '</tbody></table></div></div>';
+  }
+  window.cloudViewDay = function () {
+    var sel = $("cloud-date");
+    if (sel) renderCloudSection(sel.value);
+  };
+  function renderCloudSection(selDate) {
+    var box = $("cloud-history-box");
+    if (!box) return;
+    if (!CLOUD_READY) { box.innerHTML = cloudStatusHTML("off", "云服务未启用或 SDK 未加载，历史数据仅保存在本机浏览器。"); return; }
+    var c = cloud();
+    if (!c) { box.innerHTML = cloudStatusHTML("err", "云服务初始化失败，历史数据仅保存在本机浏览器。"); return; }
+    box.innerHTML = cloudStatusHTML("loading", "正在从云数据库加载历史数据…");
+    var pDay = c.database.from("daily_snapshots").select("snap_date, payload").order("snap_date", { ascending: false }).limit(400);
+    var pWeek = c.database.from("weekly_snapshot_summary").select("*").order("week_start", { ascending: false }).limit(60);
+    Promise.all([pDay, pWeek]).then(function (rs) {
+      var err = rs[0].error || rs[1].error;
+      if (err) { box.innerHTML = cloudStatusHTML("err", "云数据库读取失败：" + (err.message || "权限或网络问题")); return; }
+      var snaps = rs[0].data || [];
+      var weeks = rs[1].data || [];
+      box.innerHTML = renderCloudDaily(snaps, selDate) + renderCloudWeekly(weeks);
+    }).catch(function (e) {
+      box.innerHTML = cloudStatusHTML("err", "云数据库读取失败：" + (e && e.message || e));
+    });
+  }
+  window.renderCloudSection = renderCloudSection;
+
   function snapInit() {
     var sel = $("snap-date");
     if (!sel) return;
@@ -4428,7 +4514,8 @@
   function renderHistory() {
     var d = hLoad();
     var h = "";
-    h += '<div class="card note"><b>数据存储位置：本机浏览器（localStorage）</b> —— 云服务（云数据库）未开通，因此留档<b>不会跨设备同步</b>，清理浏览器缓存或更换设备会丢失。建议定期点「导出 JSON」备份，换设备时用「导入」恢复。<span class="muted small">（当前存储状态：' + (HSTORE_OK ? "可用" : "不可用（浏览器禁用了本地存储）") + '）</span></div>';
+    h += '<div class="card note"><b>📁 本机留档（localStorage）</b> —— 记录每日推荐组合价格与配比，仅保存在本设备；清理浏览器缓存或更换设备会丢失。建议定期点「导出 JSON」备份。<span class="muted small">（当前存储状态：' + (HSTORE_OK ? "可用" : "不可用（浏览器禁用了本地存储）") + '）</span></div>';
+    h += '<div id="cloud-history-box"></div>';
     h += '<div class="card"><b>今日快照</b> <span class="muted small">记录当日推荐组合的价格与配比，用于回看"某天推了什么、后来怎样"</span>' +
       '<div class="btnrow"><button class="btn" onclick="window.hRecordNow()">立即记录/更新今日快照</button>' +
       '<button class="btn" onclick="window.hExport()">导出 JSON</button></div>' +
@@ -4441,6 +4528,7 @@
       h += '<div class="card"><div class="muted">还没有留档记录。点上方「立即记录/更新今日快照」开始，之后每次打开网页会自动记录当天第一条快照。</div></div>';
       $("history-body").innerHTML = h;
       snapInit();
+      renderCloudSection();
       return;
     }
     var ns = navSeries(d);
@@ -4466,6 +4554,7 @@
       $("h-chart").innerHTML = '<div class="muted small">至少 2 条留档后显示走势图（当前 ' + d.snaps.length + ' 条）</div>';
     }
     snapInit();
+    renderCloudSection();
   }
   window.hRecordNow = function () {
     var r = hRecord(true);

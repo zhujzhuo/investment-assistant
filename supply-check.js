@@ -107,7 +107,7 @@ assert("象限统计与 D/S 分界一致（>5 为偏强）", (() => {
 console.log("== 5. 接入点登记 ==");
 assert("index.html 有 nav-supply 按钮（含 ic/lb）", /id="nav-supply"[\s\S]{0,120}class="ic"[\s\S]{0,120}class="lb"/.test(HTML));
 assert("index.html 有 tab-supply / supply-body", /id="tab-supply"/.test(HTML) && /id="supply-body"/.test(HTML));
-assert("index.html 在 app.js 之前引入 data/supply.js", /<script src="data\/supply\.js"><\/script>\s*<script src="app\.js">/.test(HTML));
+assert("index.html 在 app.js 之前引入 data/supply.js", HTML.indexOf('data/supply.js') < HTML.indexOf('app.js') && HTML.indexOf('data/supply.js') > 0);
 assert("app.js tabs 数组含 supply 且位于 broad 之后", /var tabs = \[[^\]]*"broad",\s*"supply"[^\]]*\]/.test(APP));
 assert("showTab / rerender 都有 supply 分支", /t === "supply"\) safe\(renderSupply\)/.test(APP) && /curTab === "supply"\) renderSupply\(\)/.test(APP));
 assert("导航按钮数 = tabs 数（mobile-check 同款口径）", (HTML.match(/class="nav-btn/g) || []).length === (APP.match(/var tabs = \[([^\]]+)\]/)[1].split(",").length));

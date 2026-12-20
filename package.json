@@ -1,0 +1,1 @@
+{"name":"investment-assistant","version":"1.0.0","private":true,"description":"个人投资智能助理","dependencies":{"@tencent-ai/workbuddy-cloud-sdk":"^0.1.4-dev.7a7e653.202612091055"}}
