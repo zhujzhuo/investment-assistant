@@ -1,0 +1,104 @@
+<view class="page safe-bottom">
+  <view wx:if="{{banner}}" class="banner">{{banner}}</view>
+
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载云端数据</view>
+    <view class="desc">首次打开需联网，之后有本地缓存可秒开</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">云端数据加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <!-- 市场概览 -->
+    <view class="card">
+      <view class="card-title">📈 市场概览
+        <text class="card-sub">A股 {{asOfA}} · 港股 {{asOfHK}}</text>
+      </view>
+      <view class="idx-row" wx:for="{{indices}}" wx:key="name">
+        <view class="idx-name">{{item.name}}</view>
+        <view class="idx-close">{{item.close}}</view>
+        <view class="idx-chg {{item.cls}}">{{item.chg}}</view>
+      </view>
+      <view class="kv-row" wx:if="{{turnoverYi}}">
+        <text class="muted small">两市成交</text>
+        <text class="small">{{turnoverYi}} 亿</text>
+      </view>
+      <view class="kv-row" wx:if="{{rfUS}}">
+        <text class="muted small">美债10Y</text>
+        <text class="small">{{rfUS.v}}%（{{rfUS.asOf}}）</text>
+      </view>
+    </view>
+
+    <!-- 每日推荐 -->
+    <view class="card">
+      <view class="card-title">🎯 每日推荐 · A股港股</view>
+      <block wx:for="{{picks}}" wx:key="key" wx:for-item="grp">
+        <view class="grp">
+          <view class="grp-label">{{grp.label}}</view>
+          <view class="chip-wrap">
+            <view class="chip" wx:for="{{grp.items}}" wx:key="name" wx:for-item="it">
+              <view class="chip-name">{{it.name}}</view>
+              <view class="chip-reason">{{it.reason}}</view>
+            </view>
+          </view>
+          <view wx:if="{{!grp.items.length}}" class="muted small">—</view>
+        </view>
+      </block>
+    </view>
+
+    <!-- 建仓正式名单 -->
+    <view class="card" wx:if="{{formal.length}}">
+      <view class="card-title">📋 建仓正式名单</view>
+      <view class="row" wx:for="{{formal}}" wx:key="name">
+        <view class="row-main">
+          <view class="name">{{item.name}}</view>
+        </view>
+        <view class="row-side right">
+          <view class="small {{item.distCls}}">{{item.dist}}</view>
+          <view class="tiny muted">{{item.score}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 美股推荐 -->
+    <view class="card">
+      <view class="card-title">🇺🇸 每日推荐 · 美股</view>
+      <block wx:for="{{usPicks}}" wx:key="key" wx:for-item="grp">
+        <view class="grp">
+          <view class="grp-label">{{grp.label}}</view>
+          <view class="chip-wrap">
+            <view class="chip" wx:for="{{grp.items}}" wx:key="name" wx:for-item="it">
+              <view class="chip-name">{{it.name}}</view>
+              <view class="chip-reason">{{it.reason}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <!-- 功能入口 -->
+    <view class="card">
+      <view class="card-title">🧭 更多功能</view>
+      <view class="grid2">
+        <view class="g2"><view class="entry" bindtap="goPlan">📐 投资计划</view></view>
+        <view class="g2"><view class="entry" bindtap="goUS">🇺🇸 美股组合</view></view>
+        <view class="g2"><view class="entry" bindtap="goDividend">💰 红利策略</view></view>
+        <view class="g2"><view class="entry" bindtap="goSupply">📊 供需分析</view></view>
+        <view class="g2"><view class="entry" bindtap="goBacktest">📉 策略回测</view></view>
+        <view class="g2"><view class="entry" bindtap="goEarnings">📄 财报速览</view></view>
+        <view class="g2"><view class="entry" bindtap="goPlaybook">📋 操作手册</view></view>
+        <view class="g2"><view class="entry" bindtap="goHistory">🗄 历史回看</view></view>
+      </view>
+    </view>
+
+    <view class="foot muted tiny center">
+      数据由云端刷新链每日自动归档 · 不构成投资建议
+    </view>
+  </block>
+</view>

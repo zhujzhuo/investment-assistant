@@ -1,0 +1,117 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载投资计划</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="asof small muted">行情截至 {{asOf}} · 10年国债 {{bond10y}}% · 长期目标 10%~20%</view>
+
+    <!-- 建议配置总览 -->
+    <view class="card top-card">
+      <view class="card-title">当前建议配置</view>
+      <view class="alloc-grid">
+        <view class="alloc">
+          <view class="alloc-k">红利资产</view>
+          <view class="alloc-v c-up">{{w.div}}%</view>
+          <view class="tiny muted">底仓30 / 标准40 / 上限50</view>
+        </view>
+        <view class="alloc">
+          <view class="alloc-k">纳斯达克</view>
+          <view class="alloc-v c-blue">{{w.nas}}%</view>
+          <view class="tiny muted">只做指数定投</view>
+        </view>
+        <view class="alloc">
+          <view class="alloc-k">货币/现金流</view>
+          <view class="alloc-v c-green">{{w.cash}}%</view>
+          <view class="tiny muted">年化约 {{cashRate}} · 弹药</view>
+        </view>
+        <view class="alloc">
+          <view class="alloc-k">巴菲特股票</view>
+          <view class="alloc-v c-amber">{{w.stock}}%</view>
+          <view class="tiny muted">护城河 + 安全边际</view>
+        </view>
+      </view>
+      <view class="verdict small">
+        红利仓位：利差档位基准 <text class="bold">{{base}}%</text>
+        <text wx:if="{{add}}"> ＋ 加仓信号 <text class="bold">{{add}}pp</text>（{{why}}）</text>
+        <text wx:else>（无加仓信号）</text>
+         ＝ <text class="bold">{{w.div}}%</text>
+        <view class="tiny muted" style="margin-top:6rpx">减仓完全由利差档位承担：价涨 → 股息率降 → 利差收窄 → 档位降 → 仓降，最低 30% 底仓。多出仓位由货币端吸收 —— 红利越贵，货币越多。</view>
+      </view>
+    </view>
+
+    <!-- 红利四层拆分 -->
+    <view class="card">
+      <view class="card-title">红利端四层拆分 <text class="card-sub">合计 {{w.div}}%</text></view>
+      <view class="part-row" wx:for="{{divParts}}" wx:key="k">
+        <view class="flex1">
+          <view class="small bold">{{item.k}}</view>
+          <view class="tiny muted">{{item.note}}</view>
+        </view>
+        <view class="right">
+          <view class="small bold c-up">{{item.pct}}</view>
+          <view class="tiny muted">≈ {{item.amt}}</view>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="small">{{ladderTxt}}</view>
+      <view class="tiny muted" style="margin-top:6rpx">红利内部倾斜：中证 {{tilt.csi}}% / 低波 {{tilt.lowvol}}%（档位高的多配，不单独换仓）</view>
+    </view>
+
+    <!-- 两标的明细 -->
+    <view class="card">
+      <view class="card-title">红利两标的</view>
+      <view class="sym" wx:if="{{csi}}">
+        <view class="sym-hd"><text class="bold">中证红利</text><text class="tag tag-up">{{csi.w}}</text></view>
+        <view class="tiny muted">股息率 {{csi.dy}} · 利差 {{csi.spread}} · 现价 {{csi.px}} · 距年线 {{csi.distMA}} · 52周位置 {{csi.pos52}}</view>
+      </view>
+      <view class="sym" wx:if="{{lowvol}}">
+        <view class="sym-hd"><text class="bold">红利低波</text><text class="tag tag-up">{{lowvol.w}}</text></view>
+        <view class="tiny muted">股息率 {{lowvol.dy}} · 利差 {{lowvol.spread}} · 现价 {{lowvol.px}} · 距年线 {{lowvol.distMA}} · 52周位置 {{lowvol.pos52}}</view>
+      </view>
+      <button class="btn btn-ghost btn-sm" style="margin-top:12rpx" bindtap="goDividend">⚖️ 查看两标完整对比与加仓触发价 →</button>
+    </view>
+
+    <!-- 纳指模块 -->
+    <view class="card">
+      <view class="card-title">纳斯达克100 <text class="card-sub">只做指数定投 · 仓位 {{w.nas}}%</text></view>
+      <view class="kv-row" wx:if="{{nas}}">
+        <text class="muted small">PE（实时优先）</text>
+        <text class="small bold">{{nas.pe}}</text>
+      </view>
+      <view class="kv-row" wx:if="{{nas}}">
+        <text class="muted small">PE 档位</text>
+        <text class="small">{{nas.label}}</text>
+      </view>
+      <view class="kv-row" wx:if="{{nas}}">
+        <text class="muted small">本期定投</text>
+        <text class="small bold c-up">{{nas.mult}} 倍基准金额</text>
+      </view>
+      <view class="kv-row" wx:if="{{nas}}">
+        <text class="muted small">位置</text>
+        <text class="small">52周 {{nas.pos52}} · RSI {{nas.rsi}} · 距年线 {{nas.distMA}}</text>
+      </view>
+      <view class="tiny c-amber" wx:if="{{nas.note}}">{{nas.note}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">执行口径</view>
+      <view class="tiny muted" style="line-height:1.8">
+        ① 红利：利差（股息率 − 10年国债）每上一档，档位仓抬升；红利总仓 = 两标的均值，上限 50%、底仓 30%。档位目标需连续 2 期成立才确认，且偏离已执行 ≥3pp 才动手。
+        ② 纳指：固定 20% 仓位，按 PE 档位调整定投倍数；PE<24 加倍、>36 停止定投并分批止盈。
+        ③ 股票：10% 仓位，由「操作手册」页的正式名单承载，只在买点触发时建仓。
+        ④ 货币：安全垫 + 抄底弹药，红利减仓释放的仓位自动流到这里。
+      </view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

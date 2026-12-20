@@ -1,0 +1,92 @@
+/* 供需页专用样式 */
+.asof { padding: 16rpx 24rpx 0; }
+.top-card { border-left: 6rpx solid #1d4ed8; }
+.verdict {
+  background: #f8fafc;
+  border-left: 4rpx solid #94a3b8;
+  padding: 12rpx 16rpx;
+  border-radius: 8rpx;
+  margin: 12rpx 0;
+}
+.rank-row {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+  gap: 12rpx;
+}
+.rank-no { color: #1d4ed8; font-weight: 700; width: 56rpx; flex-shrink: 0; }
+.rank-name { font-weight: 600; width: 150rpx; flex-shrink: 0; }
+.rank-detail {
+  padding: 0 0 10rpx 68rpx;
+  margin-top: -10rpx;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.caution-title { margin-top: 18rpx; }
+.c-blue { color: #1d4ed8; }
+.c-amber { color: #b45309; }
+
+/* 四象限 canvas */
+.quad-canvas { width: 100%; height: 480rpx; display: block; }
+.note {
+  margin-top: 12rpx;
+  padding: 12rpx 16rpx;
+  background: #f8fafc;
+  border-radius: 10rpx;
+  line-height: 1.7;
+  color: #475569;
+}
+
+/* 四维口径 */
+.dim-row {
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.dim-name { font-size: 28rpx; font-weight: 600; margin-bottom: 2rpx; }
+
+/* 行业主题 */
+.sec-item { padding: 10rpx 0; border-bottom: 1rpx solid #f1f5f9; }
+.sec-hd { display: flex; align-items: center; }
+
+/* 深度专题 */
+.deep-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.deep-q { margin-bottom: 8rpx; }
+.metric-grid { display: flex; flex-wrap: wrap; margin: 0 -8rpx 10rpx; }
+.metric {
+  width: 50%;
+  box-sizing: border-box;
+  padding: 10rpx 16rpx;
+  margin: 8rpx 8rpx;
+  background: #f8fafc;
+  border-radius: 10rpx;
+}
+.metric-v { font-size: 32rpx; font-weight: 700; }
+.deep-step { margin-top: 10rpx; }
+
+/* 筛选条 */
+.filter-bar { display: flex; flex-wrap: wrap; margin-bottom: 12rpx; }
+.chip {
+  font-size: 22rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #f1f5f9;
+  color: #475569;
+  margin: 0 10rpx 10rpx 0;
+}
+.chip.on { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+.w60 { width: 60rpx; text-align: center; flex-shrink: 0; }
+.name.sm { font-size: 27rpx; }
+
+/* 链 */
+.chain {
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.chain .small { line-height: 1.7; }
+
+/* 跟踪 */
+.watch-group { padding: 10rpx 0; border-bottom: 1rpx solid #f1f5f9; }
+.foot { padding: 20rpx 0 40rpx; }

@@ -37,9 +37,18 @@ for (const k of ["steady", "growth", "rotate", "tenx"]) {
   picksLists[k] = P[k].map(it => ({ code: it.s.code, name: it.s.name, reason: it.reason }));
 }
 const FSP = window._stockPickListExpose();
+// 正式名单归档字段扩展（2026-12-20）：补买点价 / 卖出参考价 / 象限 / 评级 / 每只配额（万元），
+// 供小程序「操作手册」页直接读取（小程序无法重跑 stockPlan 运行时计算）。
+function formalFields(o) {
+  return {
+    code: o.code, name: o.name, dist: +o.dist.toFixed(1), score: +o.score.toFixed(1),
+    px: o.px, buy: +(o.buy.toFixed ? o.buy.toFixed(2) : o.buy), hi: o.hi != null ? +o.hi.toFixed(2) : null,
+    catKey: o.catKey, grade: o.grade, core: o.core === true
+  };
+}
 const formal = {
-  picks: FSP.picks.map(o => ({ code: o.code, name: o.name, dist: +o.dist.toFixed(1), score: +o.score.toFixed(1) })),
-  alts: FSP.alts.map(o => ({ code: o.code, name: o.name, dist: +o.dist.toFixed(1) }))
+  picks: FSP.picks.map(formalFields),
+  alts: FSP.alts.map(o => ({ code: o.code, name: o.name, dist: +o.dist.toFixed(1), px: o.px, buy: +(o.buy.toFixed ? o.buy.toFixed(2) : o.buy), hi: o.hi != null ? +o.hi.toFixed(2) : null }))
 };
 const U = window._usPicksExpose();
 const usLists = {};

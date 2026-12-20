@@ -49,7 +49,14 @@ function archive() {
     const names = arr => (arr || []).map(x => ({ n: x.name, r: x.reason || (x.dist != null ? "距买点 " + x.dist + "%" : "") }));
     lists = {
       picks: { steady: names(L.picks.steady), growth: names(L.picks.growth), rotate: names(L.picks.rotate), tenx: names(L.picks.tenx) },
-      formal: (L.formal && L.formal.picks ? L.formal.picks : []).map(x => ({ n: x.name, d: x.dist, sc: x.score })),
+      formal: (L.formal && L.formal.picks ? L.formal.picks : []).map(x => ({
+        n: x.name, c: x.code, d: x.dist, sc: x.score,
+        px: x.px != null ? x.px : null, buy: x.buy != null ? x.buy : null, hi: x.hi != null ? x.hi : null,
+        cat: x.catKey || null, g: x.grade || null, core: x.core === true
+      })),
+      formalAlts: (L.formal && L.formal.alts ? L.formal.alts : []).map(x => ({
+        n: x.name, c: x.code, d: x.dist, px: x.px != null ? x.px : null, buy: x.buy != null ? x.buy : null, hi: x.hi != null ? x.hi : null
+      })),
       usPicks: { steady: names(L.usPicks.steady), growth: names(L.usPicks.growth), rotate: names(L.usPicks.rotate), tenx: names(L.usPicks.tenx) },
       pool: {
         AH: (L.pool.stocks || []).map(x => x.name),

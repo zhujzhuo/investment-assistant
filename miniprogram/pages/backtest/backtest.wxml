@@ -1,0 +1,136 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载回测数据</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <!-- 子视图切换 -->
+    <view class="mode-bar">
+      <view class="mode-item {{mode === 'main' ? 'on' : ''}}" bindtap="switchMode" data-mode="main">组合 / 个股回测</view>
+      <view class="mode-item {{mode === 'div' ? 'on' : ''}}" bindtap="switchMode" data-mode="div">红利策略回测</view>
+    </view>
+
+    <!-- 组合 / 个股回测 -->
+    <block wx:if="{{mode === 'main'}}">
+      <view class="asof small muted">{{monthRange}} · 月K 前复权含分红再投</view>
+
+      <view class="card">
+        <view class="card-title">回测策略</view>
+        <picker range="{{stratNames}}" value="{{stratIdx}}" bindchange="onStratChange">
+          <view class="pick-val">{{stratNames[stratIdx]}} ▾</view>
+        </picker>
+        <view class="card-title" style="margin-top:20rpx">对比基准</view>
+        <picker range="{{baseNames}}" value="{{baseIdx}}" bindchange="onBaseChange">
+          <view class="pick-val">{{baseNames[baseIdx]}} ▾</view>
+        </picker>
+        <view class="tiny muted" style="margin-top:12rpx">组合类策略按月度再平衡近似；「红利动态」按当月利差档位在 30%~50% 间调仓，差额由货币仓位吸收。</view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">净值走势 <text class="card-sub">期初=1</text></view>
+        <canvas type="2d" id="navchart" class="nav-canvas"></canvas>
+      </view>
+
+      <view class="card">
+        <view class="card-title">策略指标对比</view>
+        <view class="th">
+          <view class="flex1">指标</view>
+          <view class="w120">本策略</view>
+          <view class="w120">基准</view>
+          <view class="w120">差异</view>
+        </view>
+        <view class="td" wx:for="{{metrics}}" wx:key="name">
+          <view class="flex1 tiny">{{item.name}}</view>
+          <view class="w120 {{item.aCls}}">{{item.a}}</view>
+          <view class="w120 muted">{{item.b}}</view>
+          <view class="w120 tiny muted">{{item.diff}}</view>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">组合优势判断</view>
+        <view class="kv-row" wx:for="{{edge}}" wx:key="k">
+          <text class="muted small">{{item.k}}</text>
+          <text class="small bold">{{item.v}}</text>
+        </view>
+        <view class="note small">结论：{{verdict}}</view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">个股回测 <text class="card-sub">与组合、基准横向对比</text></view>
+        <view class="th">
+          <view class="flex1">标的</view>
+          <view class="w80">累计</view>
+          <view class="w80">年化</view>
+          <view class="w100">最大回撤</view>
+          <view class="w100">定投收益</view>
+          <view class="w80">收益/风险</view>
+        </view>
+        <view class="td" wx:for="{{stockRows}}" wx:key="name">
+          <view class="flex1 tiny">{{item.name}}</view>
+          <view class="w80 tiny {{item.totalCls}}">{{item.total}}</view>
+          <view class="w80 tiny {{item.cagrCls}}">{{item.cagr}}</view>
+          <view class="w100 tiny c-down">{{item.mdd}}</view>
+          <view class="w100 tiny {{item.dcaCls}}">{{item.dcaRet}}</view>
+          <view class="w80 tiny bold">{{item.rr}}</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 红利策略回测 -->
+    <block wx:if="{{mode === 'div'}}">
+      <view class="card" wx:if="{{!divbt}}">
+        <view class="muted small">红利策略回测数据未生成（需运行 backtest-dividend.js 后同步到云端）。</view>
+      </view>
+      <block wx:else>
+        <view class="asof small muted">{{divMeta}}</view>
+
+        <view class="card">
+          <view class="card-title">结论</view>
+          <view class="small" style="line-height:1.8">{{divVerdict}}</view>
+          <view class="kv-row" wx:for="{{divGood}}" wx:key="*this" wx:for-item="g">
+            <text class="tag tag-up">有效</text>
+            <text class="small flex1">{{g}}</text>
+          </view>
+          <view class="kv-row" wx:for="{{divBad}}" wx:key="*this" wx:for-item="b">
+            <text class="tag tag-down">无效</text>
+            <text class="small flex1">{{b}}</text>
+          </view>
+        </view>
+
+        <view class="card" wx:for="{{divLegs}}" wx:key="key" wx:for-item="L">
+          <view class="card-title">{{L.name}} <text class="card-sub">{{L.etf}}</text></view>
+          <view class="th">
+            <view class="flex1">方案</view>
+            <view class="w100">年化</view>
+            <view class="w100">最大回撤</view>
+            <view class="w80">Sharpe</view>
+            <view class="w100">超额vs40</view>
+          </view>
+          <view class="td" wx:for="{{L.rows}}" wx:key="k" wx:for-item="r">
+            <view class="flex1 small">{{r.k}}</view>
+            <view class="w100 {{r.cagrCls}}">{{r.cagr}}</view>
+            <view class="w100">{{r.mdd}}</view>
+            <view class="w80">{{r.sharpe}}</view>
+            <view class="w100 tiny">{{r.excess}}</view>
+          </view>
+        </view>
+
+        <view class="card">
+          <view class="card-title">口径说明</view>
+          <view class="tiny muted" style="line-height:1.7">信号用不复权价（与行情软件一致），收益用前复权含分红再投；动态档位仓在 30%~50% 间按利差档位调整，差额由货币仓位吸收。中证红利只保留「周线 BOLL 下轨以下 +5pp」为有效加仓信号，红利低波保留「跌破年线 +3pp / RSI<30 +2pp / 下轨 +5pp」。</view>
+        </view>
+      </block>
+    </block>
+
+    <view class="foot muted tiny center">历史回测不代表未来 · 不构成投资建议</view>
+  </block>
+</view>

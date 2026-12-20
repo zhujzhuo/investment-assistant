@@ -1,0 +1,84 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载宽基估值</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="asof small muted">估值截至 {{asOf}} · 10年国债 {{bond10y}}%</view>
+
+    <!-- 估值总览 -->
+    <view class="card">
+      <view class="card-title">📊 宽基估值总览 <text class="card-sub">10年 PE 分位</text></view>
+      <view class="idx" wx:for="{{list}}" wx:key="code">
+        <view class="idx-hd">
+          <view class="flex1">
+            <view class="name">{{item.name}} <text class="tiny muted">{{item.cat}}</text></view>
+            <view class="tiny muted">{{item.close}} · <text class="{{item.cls}}">{{item.chg}}</text></view>
+          </view>
+          <view class="right">
+            <view class="mid-num {{item.pePctCls}}">{{item.pePct10y}}%</view>
+            <view class="tiny muted">PE {{item.pe}}<text wx:if="{{item.isAlt}}">*</text> · ERP {{item.erp}}</view>
+          </view>
+        </view>
+        <view class="idx-ft">
+          <view class="tag {{item.tierCls}}">{{item.tier}} {{item.tierMult}}</view>
+          <view class="tiny">距低估 <text class="{{item.gapCls}}">{{item.gap}}</text></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 本期执行清单 -->
+    <view class="card">
+      <view class="card-title">✅ 本期执行清单 <text class="card-sub">按低估程度排序</text></view>
+      <view class="row" wx:for="{{execList}}" wx:key="code">
+        <view class="row-main">
+          <view class="name">{{item.name}}</view>
+          <view class="tiny muted">{{item.etfName}}</view>
+        </view>
+        <view class="row-side right">
+          <view class="tag {{item.tierCls}}">{{item.tierMult}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 定投标的推荐 -->
+    <view class="card">
+      <view class="card-title">🎯 定投标的推荐</view>
+      <block wx:for="{{funds}}" wx:key="code" wx:for-item="g">
+        <view class="fgrp">
+          <view class="fgrp-hd">
+            <view class="name">{{g.name}}</view>
+            <view class="tag {{g.tierCls}}">{{g.tier}}</view>
+          </view>
+          <view class="tiny muted" wx:if="{{g.etf.length}}">场内 ETF</view>
+          <view class="frow" wx:for="{{g.etf}}" wx:key="code" wx:for-item="f">
+            <text class="flex1">{{f.name}}</text>
+            <text class="tiny muted">费 {{f.fee}}% · {{f.size}}亿</text>
+          </view>
+          <view class="tiny muted" wx:if="{{g.otc.length}}">场外联接</view>
+          <view class="frow" wx:for="{{g.otc}}" wx:key="code" wx:for-item="f">
+            <text class="flex1">{{f.name}}</text>
+            <text class="tiny muted">费 {{f.fee}}% · {{f.size}}亿</text>
+          </view>
+          <view class="fnote tiny" wx:if="{{g.note}}">{{g.note}}</view>
+        </view>
+      </block>
+    </view>
+
+    <view class="card" wx:if="{{peNote}}">
+      <view class="card-title">📌 口径说明</view>
+      <view class="tiny muted" style="line-height:1.7">{{peNote}}</view>
+      <view class="tiny muted" style="margin-top:10rpx">分位、档位、距低估都按各自 10 年日频序列同式计算，可比较「相对自身历史贵不贵」；PE 绝对值与 ERP 不要跨口径横向排序。</view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

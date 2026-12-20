@@ -1,0 +1,45 @@
+<view class="page safe-bottom">
+  <view wx:if="{{banner}}" class="banner">{{banner}}</view>
+
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="toolbar">
+      <input class="search" placeholder="搜名称 / 代码" value="{{q}}" bindinput="onSearch" confirm-type="search" />
+    </view>
+    <view class="asof small muted">共 {{shown.length}} 只 · 美股（USD）</view>
+
+    <view class="card card-tight">
+      <view class="th">
+        <view class="flex1">标的</view>
+        <view class="w140">现价</view>
+        <view class="w100">涨跌</view>
+        <view class="w100">PE</view>
+        <view class="w100">年内</view>
+      </view>
+      <view class="td" wx:for="{{shown}}" wx:key="code">
+        <view class="flex1">
+          <view class="name">{{item.name}}</view>
+          <view class="tiny muted">52周 {{item.pos52}} · 市值 {{item.mc}}亿$</view>
+        </view>
+        <view class="w140">{{item.px}}</view>
+        <view class="w100 {{item.cls}}">{{item.chg}}</view>
+        <view class="w100">{{item.pe}}</view>
+        <view class="w100 {{item.ytdCls}}">{{item.ytd}}</view>
+      </view>
+      <view wx:if="{{!shown.length}}" class="muted small center" style="padding:40rpx 0">没有匹配的标的</view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

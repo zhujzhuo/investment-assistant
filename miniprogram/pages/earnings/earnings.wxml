@@ -1,0 +1,51 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载财报</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="asof small muted">财报锚 {{asOf}} · 共 {{rows.length}} 只</view>
+
+    <view class="card card-tight">
+      <view class="filter-bar">
+        <view class="chip {{sortKey === 'vs' ? 'on' : ''}}" bindtap="setSort" data-key="vs">按预期偏离</view>
+        <view class="chip {{sortKey === 'yoy' ? 'on' : ''}}" bindtap="setSort" data-key="yoy">按同比</view>
+        <view class="chip {{sortKey === 'qoq' ? 'on' : ''}}" bindtap="setSort" data-key="qoq">按环比</view>
+        <view class="chip {{sortKey === 'name' ? 'on' : ''}}" bindtap="setSort" data-key="name">按名称</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="th">
+        <view class="flex1">标的</view>
+        <view class="w100">单季同比</view>
+        <view class="w100">环比</view>
+        <view class="w120">预期偏离</view>
+      </view>
+      <view class="td" wx:for="{{rows}}" wx:key="code" bindtap="openDetail" data-code="{{item.code}}">
+        <view class="flex1">
+          <view class="name sm">{{item.name}} <text class="tiny muted">{{item.q}}</text></view>
+          <view class="tiny muted"><text class="tag {{item.chip}}">{{item.label}}</text></view>
+        </view>
+        <view class="w100 {{item.npYoYCls}}">{{item.npYoY}}</view>
+        <view class="w100 {{item.npQoQCls}}">{{item.npQoQ}}</view>
+        <view class="w120 {{item.vsConsCls}}">{{item.vsCons}}</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">口径说明</view>
+      <view class="tiny muted" style="line-height:1.7">财报只给结论，不改买点数字。偏离机构预期 = 单季净利实际值 vs Wind 一致预期的差（pp）；±5pp 内视为符合预期。港股多数无年度一致预期覆盖，仅看趋势。单季净利由累计差分得出，财年错位时标「不可靠」。</view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

@@ -1,0 +1,50 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/ah/ah",
+    "pages/broad/broad",
+    "pages/history/history",
+    "pages/plan/plan",
+    "pages/detail/detail",
+    "pages/us/us",
+    "pages/dividend/dividend",
+    "pages/supply/supply",
+    "pages/backtest/backtest",
+    "pages/playbook/playbook",
+    "pages/earnings/earnings"
+  ],
+  "window": {
+    "navigationBarTitleText": "个人投资智能助理",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f7fa",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#94a3b8",
+    "selectedColor": "#3b82f6",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/ah/ah",
+        "text": "A股港股"
+      },
+      {
+        "pagePath": "pages/broad/broad",
+        "text": "宽基指数"
+      },
+      {
+        "pagePath": "pages/history/history",
+        "text": "历史回看"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

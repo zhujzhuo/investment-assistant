@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "A股港股",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {}
+}

@@ -1,0 +1,14 @@
+/* 财报页专用样式 */
+.asof { padding: 16rpx 24rpx 0; }
+.filter-bar { display: flex; flex-wrap: wrap; }
+.chip {
+  font-size: 22rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #f1f5f9;
+  color: #475569;
+  margin: 0 10rpx 10rpx 0;
+}
+.chip.on { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+.name.sm { font-size: 27rpx; }
+.foot { padding: 20rpx 0 40rpx; }

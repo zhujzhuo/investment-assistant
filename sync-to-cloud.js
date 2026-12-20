@@ -28,6 +28,78 @@ function loadSnaps() {
   return w.window.SNAPS || {};
 }
 
+// 宽基指数估值数据（data/index.js → window.BROAD）
+function loadBroad() {
+  const f = path.join(DIR, "data", "index.js");
+  if (!fs.existsSync(f)) return null;
+  const w = { window: {} };
+  new Function("window", fs.readFileSync(f, "utf8"))(w.window);
+  return w.window.BROAD || null;
+}
+
+// 红利资产数据（data/asset.js → window.ASSET）+ 红利 ETF（data/etf.js → window.DIV_ETF）
+// 两份数据合并成一个 payload 写入 dividend_data 表（单行，每天覆盖）
+function loadDividend() {
+  const fa = path.join(DIR, "data", "asset.js");
+  const fe = path.join(DIR, "data", "etf.js");
+  if (!fs.existsSync(fa)) return null;
+  const w = { window: {} };
+  new Function("window", fs.readFileSync(fa, "utf8"))(w.window);
+  const asset = w.window.ASSET || null;
+  let etf = null;
+  if (fs.existsSync(fe)) {
+    const w2 = { window: {} };
+    new Function("window", fs.readFileSync(fe, "utf8"))(w2.window);
+    etf = w2.window.DIV_ETF || null;
+  }
+  if (!asset) return null;
+  return {
+    asOf: asset.asOfA || asset.asOfUS || "",
+    asset: asset,
+    etf: etf
+  };
+}
+
+// 供需分析数据（data/supply.js → window.SUPPLY）
+function loadSupply() {
+  const f = path.join(DIR, "data", "supply.js");
+  if (!fs.existsSync(f)) return null;
+  const w = { window: {} };
+  new Function("window", fs.readFileSync(f, "utf8"))(w.window);
+  return w.window.SUPPLY || null;
+}
+
+// 红利策略回测（data/divbt.js → window.DIVBT）
+function loadDivBT() {
+  const f = path.join(DIR, "data", "divbt.js");
+  if (!fs.existsSync(f)) return null;
+  const w = { window: {} };
+  new Function("window", fs.readFileSync(f, "utf8"))(w.window);
+  return w.window.DIVBT || null;
+}
+
+// 财报数据（data/earnings.js → window.EARNINGS）
+function loadEarnings() {
+  const f = path.join(DIR, "data", "earnings.js");
+  if (!fs.existsSync(f)) return null;
+  const w = { window: {} };
+  new Function("window", fs.readFileSync(f, "utf8"))(w.window);
+  return w.window.EARNINGS || null;
+}
+
+// 通用键值写入（app_data 表）
+async function upsertAppData(cloud, KEY, keyName, asOf, obj) {
+  const payload = JSON.stringify(obj);
+  const { data, error } = await cloud.database.rpc("upsert_app_data", {
+    p_key_name: keyName, p_as_of: asOf, p_payload: payload, p_key: KEY
+  });
+  if (error) { console.error("✗ " + keyName + " 同步失败：" + (error.message || JSON.stringify(error))); return false; }
+  const r = typeof data === "string" ? JSON.parse(data) : data;
+  if (r && r.ok === false) { console.error("✗ " + keyName + " 同步被拒绝：" + (r.error || "")); return false; }
+  console.log("✓ " + keyName + " 已写入（" + asOf + "，" + payload.length + " 字节）");
+  return true;
+}
+
 function publicConfig() {
   const f = path.join(DIR, "public-config.js");
   if (fs.existsSync(f)) {
@@ -76,6 +148,66 @@ async function main() {
     ok++; console.log("  ✓ " + d + " 已写入");
   }
   console.log("完成：成功 " + ok + " · 失败 " + fail + " · 跳过 " + skip);
+
+  // 同步宽基指数估值（data/index.js → broad_index 表，每天覆盖同一 as_of）
+  const broad = loadBroad();
+  if (broad && broad.asOf) {
+    const payload = JSON.stringify(broad);
+    const { data, error } = await cloud.database.rpc("upsert_broad", {
+      p_as_of: broad.asOf, p_payload: payload, p_key: KEY
+    });
+    if (error) { console.error("✗ 宽基估值同步失败：" + (error.message || JSON.stringify(error))); fail++; }
+    else {
+      const r = typeof data === "string" ? JSON.parse(data) : data;
+      if (r && r.ok === false) { console.error("✗ 宽基估值同步被拒绝：" + (r.error || "")); fail++; }
+      else console.log("✓ 宽基估值已写入（" + broad.asOf + "，" + broad.list.length + " 只指数，" + payload.length + " 字节）");
+    }
+  } else {
+    console.log("· 跳过宽基估值（data/index.js 不存在或无 asOf）");
+  }
+
+  // 同步红利资产（data/asset.js + data/etf.js → dividend_data 表，单行覆盖）
+  const div = loadDividend();
+  if (div && div.asset) {
+    const payload = JSON.stringify(div);
+    const { data, error } = await cloud.database.rpc("upsert_dividend", {
+      p_as_of: div.asOf || new Date().toISOString().slice(0, 10),
+      p_payload: payload, p_key: KEY
+    });
+    if (error) { console.error("✗ 红利资产同步失败：" + (error.message || JSON.stringify(error))); fail++; }
+    else {
+      const r = typeof data === "string" ? JSON.parse(data) : data;
+      if (r && r.ok === false) { console.error("✗ 红利资产同步被拒绝：" + (r.error || "")); fail++; }
+      else console.log("✓ 红利资产已写入（" + (div.asOf || "今日") + "，" + payload.length + " 字节）");
+    }
+  } else {
+    console.log("· 跳过红利资产（data/asset.js 不存在）");
+  }
+
+  // 同步供需分析（data/supply.js → app_data 表 data_key='supply'，单行覆盖）
+  const sup = loadSupply();
+  if (sup && sup.asOf) {
+    if (!(await upsertAppData(cloud, KEY, "supply", sup.asOf, sup))) fail++;
+  } else {
+    console.log("· 跳过供需分析（data/supply.js 不存在）");
+  }
+
+  // 同步红利策略回测（data/divbt.js → app_data 表 data_key='divbt'）
+  const dbt = loadDivBT();
+  if (dbt && dbt.meta && dbt.meta.end) {
+    if (!(await upsertAppData(cloud, KEY, "divbt", dbt.meta.end, dbt))) fail++;
+  } else {
+    console.log("· 跳过红利策略回测（data/divbt.js 不存在）");
+  }
+
+  // 同步财报数据（data/earnings.js → app_data 表 data_key='earnings'）
+  const ern = loadEarnings();
+  if (ern && ern.asOf) {
+    if (!(await upsertAppData(cloud, KEY, "earnings", ern.asOf, ern))) fail++;
+  } else {
+    console.log("· 跳过财报数据（data/earnings.js 不存在）");
+  }
+
   if (fail) process.exit(1);
 }
 

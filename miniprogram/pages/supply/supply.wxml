@@ -1,0 +1,174 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载供需分析</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="asof small muted">分析锚 {{asOf}} · 财务数据 {{financeAsOf}} · 量化层每日重算</view>
+
+    <!-- 一分钟结论 -->
+    <view class="card top-card">
+      <view class="card-title">📌 一分钟结论 · 推荐排序</view>
+      <view class="small" style="line-height:1.8" wx:if="{{headline}}">{{headline}}</view>
+      <view class="small" style="line-height:1.8" wx:else>
+        最顺主题 <text class="bold">{{bestName}}</text>（{{bestScore}}），最差 <text class="bold">{{worstName}}</text>（{{worstScore}}）。
+        <text class="bold">{{quad.best}}</text> 只在「需求旺 + 供给紧」最优区，<text class="bold">{{quad.defense}}</text> 只在防御区，供给过剩侧 {{quad.squeeze + quad.weak}} 只。
+      </view>
+      <view class="verdict small">
+        🏆 供需综合分 Top {{top.length}}<text class="muted tiny" wx:if="{{scoreRule}}">　{{scoreRule}}</text>
+      </view>
+      <view class="rank-row" wx:for="{{top}}" wx:key="code">
+        <text class="rank-no">#{{item.rank}}</text>
+        <text class="rank-name">{{item.name}}</text>
+        <text class="tiny muted flex1">{{item.sectorName}}</text>
+        <text class="small">综合 <text class="bold c-blue">{{item.score}}</text></text>
+      </view>
+      <view class="rank-detail tiny muted" wx:for="{{top}}" wx:key="code" wx:for-item="t">
+        <text>PE {{t.pe}} · 隐含净利率 <text class="{{t.marginCls}}">{{t.margin}}</text></text>
+        <text wx:if="{{t.deltaRankTxt}}" class="{{t.deltaRankCls}}"> · 排名 {{t.deltaRankTxt}}</text>
+        <text wx:if="{{t.deltaPeTxt}}"> · {{t.deltaPeTxt}}</text>
+        <view class="tiny muted">{{t.tag}}</view>
+      </view>
+      <view class="caution-title small bold">⚠️ 需警惕 {{caution.length}} 只</view>
+      <view class="rank-row" wx:for="{{caution}}" wx:key="code">
+        <text class="rank-no">#{{item.rank}}</text>
+        <text class="rank-name">{{item.name}}</text>
+        <text class="tiny muted flex1">综合 {{item.score}}</text>
+        <text class="tiny muted">{{item.reason}}</text>
+      </view>
+      <view class="tiny muted" style="margin-top:10rpx" wx:if="{{changes.length}}">较上期：{{changes[0]}}</view>
+    </view>
+
+    <!-- 四象限 -->
+    <view class="card">
+      <view class="card-title">📊 供需四象限 <text class="card-sub">{{rows.length}} 只标的定位</text></view>
+      <view class="tiny muted" style="margin-bottom:12rpx">横轴＝需求景气，纵轴＝供给定价权（越往上越不过剩）；点色＝综合分，点越大分越高。右上最优，右下是「需求旺但被价格战吃掉」的挤压区。</view>
+      <canvas type="2d" id="quad" class="quad-canvas"></canvas>
+      <view class="note tiny">
+        <text class="bold">怎么读：</text>① 象限只回答「需求与供给结构」，不回答「便不便宜」；② 同一象限内用综合分排序，综合分 = {{scoreRule}}；③ 评分是模型打分，行业判断是定性归纳，务必结合深度专题与跟踪指标。
+      </view>
+    </view>
+
+    <!-- 四维口径 -->
+    <view class="card">
+      <view class="card-title">四个维度与综合分口径</view>
+      <view class="dim-row" wx:for="{{dimensions}}" wx:key="key">
+        <view class="dim-name">{{item.name}}<text class="tiny muted">（{{item.key}}）</text></view>
+        <view class="tiny muted">{{item.good}}分更好 · 10 分：{{item.high}} · 1 分：{{item.low}}</view>
+      </view>
+    </view>
+
+    <!-- 行业主题 -->
+    <view class="card">
+      <view class="card-title">🏭 行业主题 <text class="card-sub">按综合分排序</text></view>
+      <view class="sec-item" wx:for="{{sectorRank}}" wx:key="name" wx:for-item="s" wx:for-index="si">
+        <view class="sec-hd" bindtap="toggleSector" data-idx="{{si}}">
+          <view class="flex1">
+            <text class="bold">{{s.name}}</text>
+            <view class="tiny muted">综合 <text class="bold c-blue">{{s.sc}}</text></view>
+          </view>
+          <text class="tiny muted">{{s.open ? '收起 ▲' : '展开 ▼'}}</text>
+        </view>
+        <block wx:if="{{s.open}}">
+          <view class="tiny muted">该主题四维评分与判断详见全池对比表；供需结论见置顶榜单与深度专题。</view>
+        </block>
+      </view>
+    </view>
+
+    <!-- 深度专题 -->
+    <view class="card">
+      <view class="card-title">🔍 深度专题</view>
+      <view class="deep-item" wx:for="{{deep}}" wx:key="id" wx:for-item="d">
+        <view class="deep-q bold">{{d.q}}</view>
+        <view class="tag tag-flat">{{d.badge}}</view>
+        <view class="metric-grid">
+          <view class="metric" wx:for="{{d.metrics}}" wx:key="k" wx:for-item="mt">
+            <view class="tiny muted">{{mt.k}}</view>
+            <view class="metric-v">{{mt.v}}</view>
+            <view class="tiny muted">{{mt.note}}</view>
+          </view>
+        </view>
+        <view class="small deep-step" wx:for="{{d.steps}}" wx:key="label" wx:for-item="st">
+          <text class="bold">{{st.label}}</text>
+          <view>{{st.text}}</view>
+        </view>
+        <view class="verdict small">答：{{d.answer}}</view>
+        <view class="tiny muted">对估值 / 买点的含义：{{d.implication}}</view>
+        <view class="tiny muted">跟踪指标：{{d.track}}</view>
+      </view>
+    </view>
+
+    <!-- 全池对比表 -->
+    <view class="card">
+      <view class="card-title">📋 全池对比表 <text class="card-sub">{{rows.length}} 只</text></view>
+      <view class="filter-bar">
+        <view class="chip {{sortKey === 'score' ? 'on' : ''}}" bindtap="setSort" data-key="score">综合分</view>
+        <view class="chip {{sortKey === 'd' ? 'on' : ''}}" bindtap="setSort" data-key="d">需求</view>
+        <view class="chip {{sortKey === 's' ? 'on' : ''}}" bindtap="setSort" data-key="s">供给</view>
+        <view class="chip {{sortKey === 'm' ? 'on' : ''}}" bindtap="setSort" data-key="m">挤压轻</view>
+        <view class="chip {{sortKey === 'margin' ? 'on' : ''}}" bindtap="setSort" data-key="margin">净利率</view>
+      </view>
+      <view class="filter-bar">
+        <view class="chip {{poolKey === 'all' ? 'on' : ''}}" bindtap="setPool" data-key="all">全部</view>
+        <view class="chip {{poolKey === 'main' ? 'on' : ''}}" bindtap="setPool" data-key="main">主池</view>
+        <view class="chip {{poolKey === 'watch' ? 'on' : ''}}" bindtap="setPool" data-key="watch">观察池</view>
+      </view>
+      <view class="th">
+        <view class="flex1">标的</view>
+        <view class="w60">D</view>
+        <view class="w60">S</view>
+        <view class="w60">C</view>
+        <view class="w60">M</view>
+        <view class="w100">综合分</view>
+      </view>
+      <view class="td" wx:for="{{rows}}" wx:key="code" bindtap="openDetail" data-code="{{item.code}}" data-pool="{{item.pool}}">
+        <view class="flex1">
+          <view class="name sm">{{item.name}} <text class="code">{{item.code}}</text></view>
+          <view class="tiny muted">{{item.industry}} · {{item.pool === 'main' ? '主池' : '观察'}}<text wx:if="{{item.pe != null}}"> · PE {{item.pe}}</text></view>
+        </view>
+        <view class="w60">{{item.d}}</view>
+        <view class="w60">{{item.s}}</view>
+        <view class="w60">{{item.c}}</view>
+        <view class="w60">{{item.m}}</view>
+        <view class="w100 bold c-blue">{{item.score}}</view>
+      </view>
+    </view>
+
+    <!-- 利润沿供需链转移 -->
+    <view class="card">
+      <view class="card-title">🔗 利润沿供需链的转移</view>
+      <view class="chain" wx:for="{{chains}}" wx:key="name">
+        <view class="bold">{{item.name}}</view>
+        <view class="small">上游 / 受益：<text class="bold">{{item.upstream}}</text>　{{item.upMetric}}</view>
+        <view class="small">下游 / 承压：<text class="bold">{{item.downstream}}</text>　{{item.downMetric}}</view>
+        <view class="tiny muted">{{item.text}}</view>
+        <view class="tiny muted">口径提示：{{item.caveat}}</view>
+      </view>
+    </view>
+
+    <!-- 跟踪清单 -->
+    <view class="card">
+      <view class="card-title">🗓 跟踪清单</view>
+      <view class="watch-group" wx:for="{{watchlist}}" wx:key="freq">
+        <view class="bold small">{{item.freq}}</view>
+        <view class="tiny muted" wx:for="{{item.items}}" wx:key="*this" wx:for-item="it">· {{it}}</view>
+      </view>
+    </view>
+
+    <!-- 口径与免责 -->
+    <view class="card">
+      <view class="card-title">口径与免责</view>
+      <view class="tiny muted" style="line-height:1.7">{{disclaimer}}</view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

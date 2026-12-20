@@ -1,8 +1,8 @@
 // 名单归档基线 + 与上期变动（gen-baseline.js 自动生成，每日 18:00 覆盖；请勿手改）
 window.IA_BASELINE = {
  "version": 1,
- "asOf": "2026-12-18",
- "prevAsOf": "2026-12-17",
+ "asOf": "2026-12-20",
+ "prevAsOf": "2026-12-18",
  "lists": {
   "picks": {
    "steady": [
@@ -70,65 +70,119 @@ window.IA_BASELINE = {
      "code": "sz300750",
      "name": "宁德时代",
      "dist": -35.9,
-     "score": 8.1
+     "score": 8.1,
+     "px": 205.3,
+     "buy": 320.5,
+     "hi": 549.42,
+     "catKey": "growth",
+     "grade": "S",
+     "core": true
     },
     {
      "code": "sh601899",
      "name": "紫金矿业",
      "dist": -24.2,
-     "score": 6.7
+     "score": 6.7,
+     "px": 25.04,
+     "buy": 33.03,
+     "hi": 56.62,
+     "catKey": "growth",
+     "grade": "B",
+     "core": false
     },
     {
      "code": "hk00700",
      "name": "腾讯控股",
      "dist": -15.2,
-     "score": 8.4
+     "score": 8.4,
+     "px": 341,
+     "buy": 402.07,
+     "hi": 665.07,
+     "catKey": "growth",
+     "grade": "S",
+     "core": true
     },
     {
      "code": "hk00388",
      "name": "香港交易所",
      "dist": 24,
-     "score": 8.2
+     "score": 8.2,
+     "px": 351.6,
+     "buy": 283.65,
+     "hi": 467.55,
+     "catKey": "rotate",
+     "grade": "S",
+     "core": true
     },
     {
      "code": "hk00941",
      "name": "中国移动",
      "dist": 24.8,
-     "score": 7.2
+     "score": 7.2,
+     "px": 78,
+     "buy": 62.48,
+     "hi": 102.99,
+     "catKey": "steady",
+     "grade": "A",
+     "core": false
     },
     {
      "code": "sz002594",
      "name": "比亚迪",
      "dist": 25.2,
-     "score": 6.1
+     "score": 6.1,
+     "px": 74.45,
+     "buy": 59.48,
+     "hi": 98.05,
+     "catKey": "tenx",
+     "grade": "B",
+     "core": false
     },
     {
      "code": "sh600036",
      "name": "招商银行",
      "dist": 25.4,
-     "score": 7.5
+     "score": 7.5,
+     "px": 42.78,
+     "buy": 34.13,
+     "hi": 54.85,
+     "catKey": "steady",
+     "grade": "A",
+     "core": false
     }
    ],
    "alts": [
     {
      "code": "hk09988",
      "name": "阿里巴巴",
-     "dist": -22.7
+     "dist": -22.7,
+     "px": 81.45,
+     "buy": 105.32,
+     "hi": 177.81
     },
     {
      "code": "sz300274",
      "name": "阳光电源",
-     "dist": -5.1
+     "dist": -5.1,
+     "px": 66.21,
+     "buy": 69.76,
+     "hi": 119.58
     },
     {
      "code": "hk06181",
      "name": "老铺黄金",
-     "dist": -4.8
+     "dist": -4.8,
+     "px": 261.6,
+     "buy": 274.66,
+     "hi": 470.85
     },
     {
      "code": "sh603259",
      "name": "药明康德",
-     "dist": -0.3
+     "dist": -0.3,
+     "px": 153.5,
+     "buy": 153.96,
+     "hi": 256.6
     }
    ]
   },

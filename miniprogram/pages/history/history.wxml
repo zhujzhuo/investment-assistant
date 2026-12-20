@@ -1,0 +1,127 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载历史数据</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="banner" wx:if="{{banner}}">{{banner}}</view>
+
+    <!-- 模式切换 -->
+    <view class="mode-bar">
+      <view class="mode-item {{mode === 'day' ? 'on' : ''}}" bindtap="switchMode" data-mode="day">按日查看</view>
+      <view class="mode-item {{mode === 'week' ? 'on' : ''}}" bindtap="switchMode" data-mode="week">按周查看</view>
+    </view>
+
+    <!-- 按日 -->
+    <block wx:if="{{mode === 'day'}}">
+      <view class="card card-tight">
+        <view class="date-pick">
+          <picker mode="date" value="{{selDate}}" start="2026-01-01" end="2027-12-31" bindchange="onDateChange">
+            <view class="date-btn">📅 {{selDate}} ▾</view>
+          </picker>
+          <text class="tiny muted">共 {{dates.length}} 天归档</text>
+        </view>
+      </view>
+
+      <block wx:if="{{snap}}">
+        <view class="card">
+          <view class="tiny muted">行情截至：A股 {{snap.asOfA}} · 港股 {{snap.asOfHK}}<text wx:if="{{snap.rfUS}}"> · 美债10Y {{snap.rfUS}}</text><text wx:if="{{snap.rfUSAsOf}}">（{{snap.rfUSAsOf}}）</text><text wx:if="{{snap.turnoverYi}}"> · 两市成交 {{snap.turnoverYi}} 亿</text></view>
+          <view class="idx-line">
+            <text class="idx-item" wx:for="{{indices}}" wx:key="name">{{item.name}} {{item.close}} <text class="{{item.cls}}">{{item.chg}}</text></text>
+          </view>
+        </view>
+
+        <!-- 每日推荐四类 -->
+        <view class="card" wx:for="{{lists}}" wx:key="title" wx:for-item="L">
+          <view class="card-title">{{L.title}}</view>
+          <view class="row" wx:for="{{L.items}}" wx:key="code" wx:for-item="it">
+            <view class="row-main">
+              <view class="name sm">{{it.name}} <text class="code">{{it.code}}</text></view>
+              <view class="tiny muted" wx:if="{{it.note}}">{{it.note}}</view>
+            </view>
+            <view class="row-side right">
+              <view class="small">{{it.px}}</view>
+              <view class="tiny {{it.cls}}">{{it.chg}}</view>
+            </view>
+          </view>
+          <view class="tiny muted" wx:if="{{L.note}}">{{L.note}}</view>
+        </view>
+
+        <!-- A股港股行情表 -->
+        <view class="card">
+          <view class="card-title">A股港股行情 <text class="card-sub">{{ahRows.length}} 只</text></view>
+          <view class="th">
+            <view class="flex1">标的</view>
+            <view class="w80">现价</view>
+            <view class="w100">涨跌</view>
+            <view class="w120">PE(静/前)</view>
+            <view class="w100">年内</view>
+          </view>
+          <view class="td" wx:for="{{ahRows}}" wx:key="c">
+            <view class="flex1">
+              <view class="name sm">{{item.n}} <text class="code">{{item.c}}</text></view>
+            </view>
+            <view class="w80">{{item.px}}</view>
+            <view class="w100 {{item.cls}}">{{item.chg}}</view>
+            <view class="w120">{{item.pe}} / {{item.peF}}</view>
+            <view class="w100 {{item.ytdCls}}">{{item.ytd}}</view>
+          </view>
+        </view>
+
+        <!-- 美股行情表 -->
+        <view class="card">
+          <view class="card-title">美股行情 <text class="card-sub">{{usRows.length}} 只</text></view>
+          <view class="th">
+            <view class="flex1">标的</view>
+            <view class="w80">现价</view>
+            <view class="w100">涨跌</view>
+            <view class="w80">PE</view>
+            <view class="w100">年内</view>
+          </view>
+          <view class="td" wx:for="{{usRows}}" wx:key="c">
+            <view class="flex1">
+              <view class="name sm">{{item.n}} <text class="code">{{item.c}}</text></view>
+            </view>
+            <view class="w80">{{item.px}}</view>
+            <view class="w100 {{item.cls}}">{{item.chg}}</view>
+            <view class="w80">{{item.pe}}</view>
+            <view class="w100 {{item.ytdCls}}">{{item.ytd}}</view>
+          </view>
+        </view>
+      </block>
+
+      <view class="card" wx:else>
+        <view class="muted small">没有 {{selDate}} 的归档</view>
+      </view>
+    </block>
+
+    <!-- 按周 -->
+    <block wx:if="{{mode === 'week'}}">
+      <view class="card">
+        <view class="card-title">周聚合 <text class="card-sub">每周一~周日，A 股交易周口径</text></view>
+        <view class="tiny muted" wx:if="{{!weekRows.length}}">云数据库暂无周聚合数据</view>
+        <view class="week-row" wx:for="{{weekRows}}" wx:key="week_start" bindtap="pickWeek" data-ws="{{item.week_start}}">
+          <view class="flex1">
+            <view class="small bold">{{item.range}}</view>
+            <view class="tiny muted">交易日 {{item.trading_days}} 天 · 日均成交 {{item.avgTurn}} 亿</view>
+          </view>
+          <view class="row-side right">
+            <view class="small">上证 {{item.close}}</view>
+            <view class="tiny {{item.cls}}">{{item.chg}}</view>
+          </view>
+        </view>
+        <view class="tiny muted" style="margin-top:10rpx">点击某周可定位到该周最后一个交易日的日快照</view>
+      </view>
+    </block>
+
+    <view class="foot muted tiny center">数据长期保存在云数据库 · 每日自动归档</view>
+  </block>
+</view>

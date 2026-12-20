@@ -1,0 +1,76 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">未找到该标的</view>
+    <view class="desc">可能不在当前股票池中</view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="hd">
+        <view>
+          <view class="big-name">{{name}}</view>
+          <view class="tiny muted">{{dispCode}}</view>
+        </view>
+        <view class="right">
+          <view class="big-num {{s.cls}}">{{s.px}}</view>
+          <view class="{{s.cls}}">{{s.chg}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">📊 核心指标</view>
+      <view class="kv"><text class="muted">市盈率 PE(静)</text><text>{{s.pe}}</text></view>
+      <view class="kv"><text class="muted">市盈率 PE(前)</text><text>{{s.peF}}</text></view>
+      <view class="kv"><text class="muted">市净率 PB</text><text>{{s.pb}}</text></view>
+      <view class="kv"><text class="muted">股息率</text><text class="c-up">{{s.div}}</text></view>
+      <view class="kv"><text class="muted">年内涨跌</text><text class="{{s.ytdCls}}">{{s.ytd}}</text></view>
+      <view class="kv"><text class="muted">52周区间</text><text>{{s.lo52}} ~ {{s.hi52}}</text></view>
+      <view class="kv" wx:if="{{s.pos52 !== null}}"><text class="muted">52周位置</text><text>{{s.pos52}}%</text></view>
+    </view>
+
+    <view class="card" wx:if="{{valPct}}">
+      <view class="card-title">🎯 估值分位（近10年）</view>
+      <view class="grid2">
+        <view class="g2">
+          <view class="pct-box">
+            <view class="pct-val {{valPct.pe <= 40 ? 'c-up' : (valPct.pe > 60 ? 'c-down' : 'c-flat')}}">{{valPct.pe}}%</view>
+            <view class="tiny muted">PE 分位</view>
+          </view>
+        </view>
+        <view class="g2">
+          <view class="pct-box">
+            <view class="pct-val {{valPct.pb <= 40 ? 'c-up' : (valPct.pb > 60 ? 'c-down' : 'c-flat')}}">{{valPct.pb}}%</view>
+            <view class="tiny muted">PB 分位</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">📉 近期走势 <text class="card-sub">近 {{trend.length}} 个交易日</text></view>
+      <view wx:if="{{trend.length < 2}}" class="muted small">数据不足</view>
+      <view wx:else class="trend-wrap">
+        <view class="trend-bars">
+          <view class="tbar" wx:for="{{trend}}" wx:key="index"
+                style="height: {{item - trendMin > 0 ? (item - trendMin) / (trendMax - trendMin) * 200 + 20 : 20}}rpx"></view>
+        </view>
+        <view class="trend-axis small muted">
+          <text>{{trendLabels[0]}}</text>
+          <text>{{trendLabels[trendLabels.length - 1]}}</text>
+        </view>
+        <view class="trend-range tiny muted center">
+          低 {{trendMin}} ~ 高 {{trendMax}}
+        </view>
+      </view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

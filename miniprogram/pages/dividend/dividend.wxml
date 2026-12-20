@@ -1,0 +1,95 @@
+<view class="page safe-bottom">
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载红利资产</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="asof small muted">数据截至 {{asOf}} · 10年国债 {{bond10y}}%</view>
+
+    <!-- 利差档位表 -->
+    <view class="card">
+      <view class="card-title">📊 利差档位与档位仓 <text class="card-sub">股息率 − 10年国债</text></view>
+      <view class="th">
+        <view class="flex1">利差</view>
+        <view class="w140">标签</view>
+        <view class="w80">档位仓</view>
+      </view>
+      <view class="td" wx:for="{{ladder}}" wx:key="th">
+        <view class="flex1">{{item.th}}</view>
+        <view class="w140">{{item.label}}</view>
+        <view class="w80 {{item.cur ? 'c-up bold' : ''}}">{{item.w}}%</view>
+      </view>
+    </view>
+
+    <!-- 双标的对比 -->
+    <view class="card">
+      <view class="card-title">⚖️ 中证红利 vs 红利低波</view>
+      <block wx:for="{{cmp}}" wx:key="label">
+        <view class="cmp-group" wx:if="{{item.group}}">{{item.group}}</view>
+        <view class="cmp-row">
+          <view class="cmp-label">{{item.label}}</view>
+          <view class="cmp-val">{{item.a}}</view>
+          <view class="cmp-val">{{item.b}}</view>
+        </view>
+      </block>
+    </view>
+
+    <!-- 加仓触发 -->
+    <view class="card">
+      <view class="card-title">🎯 什么时候加仓、加多少 <text class="card-sub">按需再跌 % 升序</text></view>
+      <view class="plan-item" wx:for="{{addPlan}}" wx:key="index">
+        <view class="plan-hd">
+          <text class="tag {{item.kind === 'tech' ? 'tag-up' : 'tag-flat'}}">{{item.tag}}</text>
+          <text class="bold flex1">{{item.trig}}</text>
+        </view>
+        <view class="small muted">{{item.how}}</view>
+        <view class="small muted" wx:if="{{item.how2}}">{{item.how2}}</view>
+        <view class="small">{{item.add}}</view>
+        <view class="tiny muted">当前：{{item.now}}</view>
+      </view>
+      <view class="tiny muted" wx:if="{{!addPlan.length}}">暂无待触发加仓条件</view>
+    </view>
+
+    <!-- 提醒清单 -->
+    <view class="card">
+      <view class="card-title">🔔 提醒清单</view>
+      <view class="alert" wx:for="{{alerts}}" wx:key="index">
+        <view class="alert-hd">
+          <text class="tag tag-flat">{{item.tag}}</text>
+          <text class="bold flex1">{{item.name}}</text>
+          <text class="tag {{item.toneCls}}">{{item.toneText}}</text>
+        </view>
+        <view class="tiny muted">{{item.now}}</view>
+      </view>
+    </view>
+
+    <!-- ETF 推荐 -->
+    <view class="card">
+      <view class="card-title">🛒 场内 ETF 推荐</view>
+      <block wx:for="{{etfGroups}}" wx:for-item="g" wx:key="key">
+        <view class="etf-group">{{g.name}}</view>
+        <view class="etf-row" wx:for="{{g.list}}" wx:for-item="e" wx:key="code">
+          <view class="row-main">
+            <view class="name sm">{{e.name}} <text class="code">{{e.code}}</text></view>
+            <view class="tiny muted">{{e.px}} · <text class="{{e.cls}}">{{e.chg}}</text>
+              <text wx:if="{{e.prem}}"> · 溢价 {{e.prem}}</text>
+            </view>
+            <view class="tiny muted" wx:if="{{e.fee}}">费率 {{e.fee}}% · 规模 {{e.scale}}亿</view>
+            <view class="tiny amber" wx:if="{{e.note}}">{{e.note}}</view>
+          </view>
+        </view>
+      </block>
+      <view class="tiny muted" style="margin-top:12rpx">以上为数据展示，不构成投资建议；ETF 溢价率按 T-1 净值口径。</view>
+    </view>
+
+    <view class="foot muted tiny center">数据由云端刷新链每日归档 · 不构成投资建议</view>
+  </block>
+</view>

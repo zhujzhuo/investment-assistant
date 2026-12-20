@@ -1,0 +1,56 @@
+<view class="page safe-bottom">
+  <view wx:if="{{banner}}" class="banner">{{banner}}</view>
+
+  <view class="state-box" wx:if="{{viewState === 'loading'}}">
+    <text class="icon">⏳</text>
+    <view class="title">正在加载</view>
+  </view>
+
+  <view class="state-box" wx:elif="{{viewState === 'error'}}">
+    <text class="icon">📡</text>
+    <view class="title">加载失败</view>
+    <view class="desc">{{errMsg}}</view>
+    <button class="btn" style="margin-top:32rpx" bindtap="loadData">重新加载</button>
+  </view>
+
+  <block wx:else>
+    <view class="toolbar">
+      <input class="search" placeholder="搜名称 / 代码" value="{{q}}" bindinput="onSearch" confirm-type="search" />
+      <view class="sortbar">
+        <view class="sort {{sort === 'default' ? 'on' : ''}}" data-sort="default" bindtap="onSort">默认</view>
+        <view class="sort {{sort === 'chg' ? 'on' : ''}}" data-sort="chg" bindtap="onSort">涨幅</view>
+        <view class="sort {{sort === 'pe' ? 'on' : ''}}" data-sort="pe" bindtap="onSort">PE</view>
+        <view class="sort {{sort === 'div' ? 'on' : ''}}" data-sort="div" bindtap="onSort">股息</view>
+      </view>
+    </view>
+
+    <view class="asof small muted">A股 {{asOfA}} · 港股 {{asOfHK}} · 共 {{shown.length}} 只</view>
+
+    <view class="card card-tight">
+      <view class="th">
+        <view class="flex1">标的</view>
+        <view class="w120">现价</view>
+        <view class="w100">涨跌</view>
+        <view class="w100">PE</view>
+        <view class="w100">股息</view>
+      </view>
+      <view class="td" wx:for="{{shown}}" wx:key="code" data-code="{{item.code}}" bindtap="goDetail">
+        <view class="flex1">
+          <view class="name">{{item.name}}</view>
+          <view class="tiny {{item.pePctCls}}">PE分位 {{item.pePct}} · PB {{item.pb}}</view>
+        </view>
+        <view class="w120">{{item.px}}</view>
+        <view class="w100 {{item.cls}}">{{item.chg}}</view>
+        <view class="w100">{{item.pe}}</view>
+        <view class="w100">{{item.div}}</view>
+      </view>
+      <view wx:if="{{!shown.length}}" class="muted small center" style="padding:40rpx 0">没有匹配的标的</view>
+    </view>
+
+    <view class="card card-tight" bindtap="goUS">
+      <view class="row">
+        <view class="row-main bold">🇺🇸 查看美股组合 →</view>
+      </view>
+    </view>
+  </block>
+</view>

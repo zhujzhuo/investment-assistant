@@ -1,0 +1,10 @@
+.toolbar { padding: 16rpx 24rpx 0; }
+.search {
+  background: #fff;
+  border-radius: 999rpx;
+  padding: 16rpx 28rpx;
+  font-size: 26rpx;
+  border: 1rpx solid #e2e8f0;
+}
+.asof { padding: 16rpx 24rpx 0; }
+.foot { padding: 24rpx 0 40rpx; }

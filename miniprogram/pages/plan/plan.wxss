@@ -1,0 +1,46 @@
+/* 投资计划页专用样式 */
+.asof { padding: 16rpx 24rpx 0; }
+.top-card { border-left: 6rpx solid #d92c2c; }
+.c-blue { color: #1d4ed8; }
+.c-green { color: #0a8f4e; }
+.c-amber { color: #b45309; }
+
+.alloc-grid { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
+.alloc {
+  width: 50%;
+  box-sizing: border-box;
+  padding: 14rpx 16rpx;
+  margin: 8rpx 8rpx;
+  background: #f8fafc;
+  border-radius: 12rpx;
+}
+.alloc-k { font-size: 24rpx; color: #64748b; }
+.alloc-v { font-size: 44rpx; font-weight: 700; line-height: 1.2; }
+
+.verdict {
+  margin-top: 12rpx;
+  padding: 14rpx 18rpx;
+  background: #f8fafc;
+  border-left: 4rpx solid #94a3b8;
+  border-radius: 8rpx;
+  line-height: 1.75;
+}
+
+.part-row {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+
+.sym { padding: 12rpx 0; border-bottom: 1rpx solid #f1f5f9; }
+.sym-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4rpx; }
+
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.foot { padding: 20rpx 0 40rpx; }

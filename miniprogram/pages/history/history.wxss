@@ -1,0 +1,45 @@
+/* 历史回看页专用样式 */
+.mode-bar {
+  display: flex;
+  margin: 20rpx 24rpx 0;
+  background: #e8edf3;
+  border-radius: 999rpx;
+  padding: 6rpx;
+}
+.mode-item {
+  flex: 1;
+  text-align: center;
+  font-size: 26rpx;
+  padding: 12rpx 0;
+  border-radius: 999rpx;
+  color: #64748b;
+}
+.mode-item.on { background: #fff; color: #1d4ed8; font-weight: 600; }
+
+.date-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.date-btn {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1d4ed8;
+  padding: 8rpx 0;
+}
+
+.idx-line { display: flex; flex-wrap: wrap; margin-top: 8rpx; }
+.idx-item {
+  font-size: 24rpx;
+  margin-right: 20rpx;
+  margin-bottom: 6rpx;
+}
+
+.week-row {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.foot { padding: 20rpx 0 40rpx; }
+.name.sm { font-size: 27rpx; }

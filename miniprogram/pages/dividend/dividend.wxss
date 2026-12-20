@@ -1,0 +1,57 @@
+/* 红利页专用样式 */
+.asof { padding: 16rpx 24rpx 0; }
+
+/* 对比表 */
+.cmp-group {
+  font-size: 24rpx;
+  color: #3b82f6;
+  font-weight: 600;
+  padding: 18rpx 0 6rpx;
+}
+.cmp-row {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+  font-size: 25rpx;
+}
+.cmp-label { width: 240rpx; color: #64748b; flex-shrink: 0; }
+.cmp-val { flex: 1; text-align: center; }
+
+/* 加仓计划 */
+.plan-item {
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.plan-hd {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6rpx;
+}
+.plan-item .small { line-height: 1.7; }
+
+/* 提醒 */
+.alert {
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.alert-hd {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4rpx;
+}
+
+/* ETF */
+.etf-group {
+  font-size: 24rpx;
+  color: #3b82f6;
+  font-weight: 600;
+  padding: 18rpx 0 6rpx;
+}
+.etf-row {
+  padding: 12rpx 0;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+.name.sm { font-size: 27rpx; }
+.amber { color: #b45309; }
+.foot { padding: 20rpx 0 40rpx; }
